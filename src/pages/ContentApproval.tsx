@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, Heart, Loader2, MessageCircle, Pencil, RefreshCw, Send, ShieldCheck, ThumbsUp, X } from 'lucide-react';
 import { CampaignTabs } from '../components/Layout';
 import { Button, Card, PageHeader, PlatformTag, Select, SourceTag, StatusChip } from '../components/ui';
@@ -10,12 +10,13 @@ import { useApp } from '../store/AppStore';
 type Tab = 'All' | 'Awaiting' | 'Approved' | 'Rejected';
 
 export default function ContentApproval() {
-  const { content, setContentStatus, updateCaption, notify } = useApp();
+  const { content, setContentStatus, updateCaption, notify, campaign, business } = useApp();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const [tab, setTab] = useState<Tab>('All');
   const [platform, setPlatform] = useState('All platforms');
-  const [selected, setSelected] = useState<string[]>(['c1', 'c2']);
-  const [activeId, setActiveId] = useState(params.get('item') ?? 'c1');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [activeId, setActiveId] = useState(params.get('item') ?? '');
   const [variant, setVariant] = useState<Platform>('Instagram');
   const [editing, setEditing] = useState(false);
   const [draftCaption, setDraftCaption] = useState('');
@@ -45,12 +46,12 @@ export default function ContentApproval() {
   }, [active?.id, active?.platform]);
 
   const toggleSel = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  if (!active) return <><PageHeader title="Content drafts" subtitle="Your campaign has no drafts yet. Document-grounded strategy ideas are available; post generation is not implemented." /><CampaignTabs /></>;
+  if (!active) return <><PageHeader title="Content drafts" subtitle="Your campaign has no drafts yet. Use the Draft posts tab to write document-grounded posts from your accepted strategy." /><CampaignTabs /></>;
   const unsupported = active.grounding.length === 0;
 
   return (
     <>
-      <PageHeader eyebrow="Fall Member Drive" title="Review and approve content" subtitle="Approving does not publish. You schedule approved posts next." />
+      <PageHeader eyebrow={campaign?.name ?? 'Campaign'} title="Review and approve content" subtitle="Approving does not publish. You schedule approved posts next." />
       <CampaignTabs />
 
       <div className="grid gap-5 lg:grid-cols-[380px_1fr]">
@@ -149,7 +150,7 @@ export default function ContentApproval() {
           </div>
 
           <div className={clsx('grid gap-6 p-5 xl:grid-cols-[minmax(0,340px)_1fr]', regenerating && 'opacity-50')}>
-            <PostPreview item={active} platform={variant} />
+            <PostPreview item={active} platform={variant} name={business.name || 'Your business'} location={business.location} />
 
             <div className="flex flex-col">
               <div className="label">Caption</div>
@@ -159,16 +160,17 @@ export default function ContentApproval() {
                 <p className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-sm leading-relaxed text-slate-800">{active.caption}</p>
               )}
               <div className="mt-3 text-sm text-slate-600">
-                <span className="font-medium text-slate-800">Call to action:</span> {active.cta} · <span className="font-medium text-slate-800">Link:</span>{' '}
-                <code className="rounded bg-slate-100 px-1 text-xs">/free-intro</code>
+                <span className="font-medium text-slate-800">Call to action:</span> {active.cta}
               </div>
+              {active.hashtags?.length ? <p className="mt-2 text-sm text-brand-700">{active.hashtags.join(' ')}</p> : null}
+              {active.imageIdea && <p className="mt-2 text-sm text-slate-600"><span className="font-medium text-slate-800">Image idea:</span> {active.imageIdea}</p>}
 
               <div className={clsx('mt-4 rounded-lg border p-3', unsupported ? 'border-dashed border-rose-300 bg-rose-50/60' : 'border-emerald-200 bg-emerald-50/50')}>
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <ShieldCheck className={clsx('h-4 w-4', unsupported ? 'text-rose-600' : 'text-emerald-600')} /> Grounding
                 </div>
                 {unsupported ? (
-                  <p className="text-sm text-rose-700">Unsupported claim: “guaranteed weight loss” is not in any source document.</p>
+                  <p className="text-sm text-rose-700">This post cites no source document. Check every claim before approving.</p>
                 ) : (
                   <>
                     <div className="flex flex-wrap gap-1.5">
@@ -177,8 +179,11 @@ export default function ContentApproval() {
                         <SourceTag key={g}>{g}</SourceTag>
                       ))}
                     </div>
+                    {active.evidence?.map((f, i) => (
+                      <blockquote key={i} className="mt-2 border-l-2 border-emerald-300 pl-2 text-xs text-slate-700">“{f.quote}” [{f.citation_id}]</blockquote>
+                    ))}
                     <p className="mt-2 flex items-center gap-1 text-xs font-medium text-emerald-700">
-                      <Check className="h-3.5 w-3.5" /> No unsupported claims detected
+                      <Check className="h-3.5 w-3.5" /> {active.aiDraft ? 'Prices, links, numbers and risky claims checked against your documents' : 'Cites a source document'}
                     </p>
                   </>
                 )}
@@ -225,13 +230,10 @@ export default function ContentApproval() {
                     icon={regenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                     onClick={() => {
                       setRegenerating(true);
-                      setTimeout(() => {
-                        setRegenerating(false);
-                        notify('New draft generated');
-                      }, 900);
+                      navigate(`/campaigns/${campaign?.id ?? ''}/drafts`);
                     }}
                   >
-                    Regenerate
+                    Draft new versions
                   </Button>
                   <Button
                     variant="primary"
@@ -264,21 +266,27 @@ export default function ContentApproval() {
 
 const gradients = ['from-amber-400 to-rose-500', 'from-sky-400 to-indigo-600', 'from-emerald-400 to-teal-600', 'from-fuchsia-400 to-purple-600', 'from-slate-500 to-slate-800'];
 
+// Stable colour per post id (works for demo ids like "c3" and real hex ids).
+const tone = (id: string) => gradients[[...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % gradients.length];
+
 function Thumb({ item }: { item: ContentItem }) {
-  const g = gradients[Number(item.id.slice(1)) % gradients.length];
+  const g = tone(item.id);
   return <div className={clsx('h-10 w-10 shrink-0 rounded-lg bg-gradient-to-br', g)} aria-hidden />;
 }
 
-function PostPreview({ item, platform }: { item: ContentItem; platform: Platform }) {
-  const g = gradients[Number(item.id.slice(1)) % gradients.length];
-  const caption = platform === 'LinkedIn' ? item.caption.replace(/#\w+/g, '').trim() : item.caption;
+function PostPreview({ item, platform, name, location }: { item: ContentItem; platform: Platform; name: string; location: string }) {
+  const g = tone(item.id);
+  const tags = platform === 'Instagram' && item.hashtags?.length ? ' ' + item.hashtags.join(' ') : '';
+  const caption = (platform === 'LinkedIn' ? item.caption.replace(/#\w+/g, '').trim() : item.caption) + tags;
+  const handle = name.toLowerCase().replace(/[^a-z0-9_.]/g, '');
+  const initials = name.split(/\s+/).slice(0, 2).map((w) => w[0] ?? '').join('').toUpperCase();
   return (
     <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center gap-2 px-3 py-2.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white">IP</span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white">{initials}</span>
         <div className="leading-tight">
-          <div className="text-xs font-semibold">{platform === 'Instagram' ? 'ironpeakfitness' : 'Iron Peak Fitness'}</div>
-          <div className="text-[10px] text-slate-500">{platform === 'LinkedIn' ? '1,204 followers · Promoted' : platform === 'Facebook' ? 'Sponsored · Champaign, IL' : 'Champaign, Illinois'}</div>
+          <div className="text-xs font-semibold">{platform === 'Instagram' ? handle : name}</div>
+          <div className="text-[10px] text-slate-500">{location || 'Preview'}</div>
         </div>
       </div>
       {platform !== 'Instagram' && <p className="px-3 pb-2 text-xs leading-relaxed text-slate-800">{caption}</p>}
@@ -298,7 +306,7 @@ function PostPreview({ item, platform }: { item: ContentItem; platform: Platform
             <Send className="h-5 w-5" />
           </div>
           <p className="text-xs leading-relaxed">
-            <span className="font-semibold">ironpeakfitness</span> {caption}
+            <span className="font-semibold">{handle}</span> {caption}
           </p>
           {item.format === 'Carousel' && <p className="mt-1 text-[10px] text-slate-400">carousel slide 1 of 5</p>}
         </div>

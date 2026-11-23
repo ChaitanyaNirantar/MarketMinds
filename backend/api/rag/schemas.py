@@ -83,3 +83,89 @@ def validate_answer(raw, evidence, context=None, recommendation=False):
             if numbers(fact.claim) - numbers(fact.quote):
                 raise ValueError("Numbers in factual claims must occur in the quoted evidence.")
     return answer.model_dump()
+
+
+# ---------------------------------------------------------------------------
+# AI post drafting (kind="content")
+# ---------------------------------------------------------------------------
+Platform = Literal["Instagram", "Facebook", "LinkedIn"]
+
+PLATFORM_LIMITS = {
+    # chars, max hashtags. Instagram allows 30 tags; we cap lower to keep copy readable.
+    "Instagram": (2200, 8),
+    "Facebook": (2000, 3),
+    "LinkedIn": (3000, 3),
+}
+
+# Claims small businesses must not make in organic posts without substantiation.
+RISKY = [
+    (r"\bguarantee(?:d|s)?\b", "a guarantee"),
+    (r"\b(?:lose|losing|lost)\s+(?:weight|\d+\s*(?:lb|lbs|pounds|kg|kilos))\b", "a weight-loss promise"),
+    (r"\b(?:cure|cures|cured|heal|heals|treat|treats)\b", "a medical claim"),
+    (r"(?:#\s?1\b|\bnumber one\b|\bbest\s+in\s+(?:town|the city|the area|the state|the country)\b)", "an unverifiable superlative"),
+    (r"\b100\s?%", "an absolute claim"),
+    (r"\brisk[- ]free\b|\bno risk\b", "a risk-free claim"),
+    (r"\bclinically\s+(?:proven|tested)\b", "a clinical claim"),
+]
+
+
+class Post(StrictModel):
+    platform: Platform
+    topic: Annotated[str, Field(min_length=1, max_length=120)]
+    caption: Annotated[str, Field(min_length=20, max_length=3000)]
+    call_to_action: Annotated[str, Field(min_length=1, max_length=120)]
+    hashtags: Annotated[list[Annotated[str, Field(pattern=r"^#[A-Za-z0-9_]{1,50}$")]], Field(max_length=8)]
+    image_idea: Annotated[str, Field(min_length=1, max_length=300)]
+    supporting_facts: Annotated[list[Fact], Field(min_length=1, max_length=3)]
+
+
+class ContentAnswer(StrictModel):
+    status: Literal["ready", "needs_information"]
+    conflicts: Annotated[list[Text], Field(max_length=4)]
+    posts: Annotated[list[Post], Field(max_length=6)]
+    missing_information: Annotated[list[Text], Field(max_length=6)]
+
+
+def validate_posts(raw, evidence, context):
+    """Fail closed: a draft is rejected unless every fact is quoted from a supplied passage,
+    every number/price/link in public copy exists in the owner's documents or profile, the
+    platform is one the goal allows, and no risky claim appears."""
+    answer = ContentAnswer.model_validate_json(raw)
+    if answer.status == "ready" and not answer.posts:
+        raise ValueError("A ready response needs at least one post.")
+    if answer.status == "needs_information" and (answer.posts or not answer.missing_information):
+        raise ValueError("An insufficient-evidence response needs questions and no posts.")
+    if answer.conflicts:
+        answer.status = "needs_information"
+        answer.posts = []
+        if not answer.missing_information:
+            answer.missing_information = ["Please resolve this conflict before drafting posts: " + c for c in answer.conflicts]
+    sources = {item["citation_id"]: item["text"] for item in evidence}
+    normalize = lambda text: " ".join(text.split()).casefold()
+    numbers = lambda text: set(re.findall(r"\d+(?:[.,]\d+)?", text))
+    links = lambda text: set(re.findall(r"(?:https?://|www\.)\S+|\b[a-z0-9-]+\.(?:com|org|net|io|co|us)(?:/\S*)?", text, re.I))
+    allowed_text = " ".join(sources.values()) + str(context.get("business", {})) + str(context.get("products", []))
+    allowed_numbers, allowed_links = numbers(allowed_text), {l.lower().rstrip(".,)") for l in links(allowed_text)}
+    channels = set(context.get("goal", {}).get("channels") or [])
+    for post in answer.posts:
+        if channels and post.platform not in channels:
+            raise ValueError(f"{post.platform} is not one of the goal's channels.")
+        max_chars, max_tags = PLATFORM_LIMITS[post.platform]
+        if len(post.caption) > max_chars:
+            raise ValueError(f"The {post.platform} caption is too long.")
+        if len(post.hashtags) > max_tags:
+            raise ValueError(f"Use at most {max_tags} hashtags on {post.platform}.")
+        public = " ".join([post.caption, post.call_to_action, " ".join(post.hashtags)])
+        if numbers(public) - allowed_numbers:
+            raise ValueError("Public copy contains numbers, prices or dates that are not in your documents; remove them.")
+        if {l.lower().rstrip(".,)") for l in links(public)} - allowed_links:
+            raise ValueError("Public copy contains a link that is not in your documents; remove it.")
+        for pattern, label in RISKY:
+            if re.search(pattern, public, re.I):
+                raise ValueError(f"Public copy contains {label}; remove it.")
+        for fact in post.supporting_facts:
+            if fact.citation_id not in sources or normalize(fact.quote) not in normalize(sources[fact.citation_id]):
+                raise ValueError("Each fact must cite a supplied passage and quote it exactly.")
+            if numbers(fact.claim) - numbers(fact.quote):
+                raise ValueError("Numbers in factual claims must occur in the quoted evidence.")
+    return answer.model_dump()

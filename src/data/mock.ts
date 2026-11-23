@@ -123,6 +123,10 @@ export interface ContentItem {
   caption: string;
   cta: string;
   grounding: string[];
+  hashtags?: string[];
+  imageIdea?: string;
+  evidence?: { claim: string; citation_id: string; quote: string }[];
+  aiDraft?: boolean;
 }
 
 export const contentItems: ContentItem[] = [

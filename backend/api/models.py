@@ -138,6 +138,11 @@ class ContentItem(models.Model):
     caption = models.TextField(blank=True)
     cta = models.CharField(max_length=200, blank=True)
     grounding = models.JSONField(default=list, blank=True)
+    # AI-drafted posts keep their cited evidence so the owner can verify before approving.
+    hashtags = models.JSONField(default=list, blank=True)
+    image_idea = models.CharField(max_length=300, blank=True)
+    evidence = models.JSONField(default=list, blank=True)
+    generation_id = models.CharField(max_length=40, blank=True)
 
     class Meta:
         unique_together = ("campaign", "public_id")
@@ -221,7 +226,7 @@ class AIJob(models.Model):
     source = models.ForeignKey(KnowledgeSource, null=True, blank=True, on_delete=models.CASCADE)
     goal = models.ForeignKey(Goal, null=True, blank=True, on_delete=models.CASCADE)
     campaign = models.ForeignKey(Campaign, null=True, blank=True, on_delete=models.SET_NULL)
-    kind = models.CharField(max_length=20, choices=[("index", "Index"), ("strategy", "Strategy"), ("recommendation", "Recommendation")])
+    kind = models.CharField(max_length=20, choices=[("index", "Index"), ("strategy", "Strategy"), ("recommendation", "Recommendation"), ("content", "Content")])
     status = models.CharField(max_length=30, default="queued")
     stage = models.CharField(max_length=80, default="Queued; start the AI worker")
     error = models.CharField(max_length=300, blank=True)

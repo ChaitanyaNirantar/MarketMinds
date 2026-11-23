@@ -71,6 +71,10 @@ def workspace_json(business: Business):
                 "caption": c.caption,
                 "cta": c.cta,
                 "grounding": c.grounding or [],
+                "hashtags": c.hashtags or [],
+                "imageIdea": c.image_idea,
+                "evidence": c.evidence or [],
+                "aiDraft": bool(c.generation_id),
             }
             for c in campaign.content.all()
         ]

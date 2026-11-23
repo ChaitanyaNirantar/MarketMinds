@@ -152,14 +152,24 @@ def generations(request):
         jobs = b.ai_jobs.exclude(kind="index")
         if request.query_params.get("goal_id"):
             jobs = jobs.filter(goal__public_id=request.query_params["goal_id"])
+        if request.query_params.get("campaign_id"):
+            jobs = jobs.filter(campaign__public_id=request.query_params["campaign_id"])
+        if request.query_params.get("kind") in ("strategy", "recommendation", "content"):
+            jobs = jobs.filter(kind=request.query_params["kind"])
         return Response([service.job_json(j) for j in jobs.select_related("goal", "campaign")[:20]])
     if not isinstance(request.data, Mapping):
         return fail("Send an object with the required fields.")
     kind = request.data.get("kind", "strategy")
-    if kind not in ("strategy", "recommendation"):
-        return fail("Choose strategy or recommendation.")
+    if kind not in ("strategy", "recommendation", "content"):
+        return fail("Choose strategy, recommendation or content.")
     campaign = None
-    if kind == "recommendation":
+    if kind == "content":
+        campaign = get_object_or_404(b.campaigns.select_related("goal"), public_id=request.data.get("campaign_id"))
+        strategy = getattr(campaign.goal, "strategy", None) if campaign.goal_id else None
+        if not strategy or strategy.status != "Approved":
+            return fail("Accept a document-grounded strategy for this campaign before drafting posts.")
+        goal = campaign.goal
+    elif kind == "recommendation":
         campaign = get_object_or_404(b.campaigns, public_id=request.data.get("campaign_id"))
         if not campaign.goal_id or not campaign.results.exists():
             return fail("Record campaign results before requesting performance recommendations.")
@@ -179,6 +189,8 @@ def generations(request):
             job = AIJob(business=b, goal=goal, campaign=campaign, kind=kind, model=settings.OLLAMA_CHAT_MODEL)
             if kind == "recommendation":
                 job.prompt_version = "rag-rec-v3"
+            elif kind == "content":
+                job.prompt_version = "rag-content-v1"
             job.snapshot = service.snapshot(job)
             if len(json.dumps(job.snapshot)) > 24000:
                 return fail("Business context is too long. Shorten profile/product descriptions before generating.")
@@ -211,6 +223,22 @@ def accept_generation(request, job_id):
     except (client.AIError, ValueError) as exc:
         return fail(exc if isinstance(exc, client.AIError) else "The edited idea has invalid or overlong fields.", 409)
     return Response({"campaign_id": campaign.public_id, "workspace": workspace_json(job.business)})
+
+
+@api_view(["POST"])
+def accept_posts(request, job_id):
+    if not isinstance(request.data, Mapping):
+        return fail("Send an object with the required fields.")
+    job = get_object_or_404(AIJob, pk=job_id, business__user=request.user)
+    selections = request.data.get("posts")
+    if not isinstance(selections, list) or not 1 <= len(selections) <= 6 or not all(
+            isinstance(x, Mapping) and set(x) <= {"index", "caption", "call_to_action"} for x in selections):
+        return fail("Choose drafts by index; you may edit only the caption or call to action.")
+    try:
+        created = service.accept_posts(job, [dict(x) for x in selections])
+    except (client.AIError, ValueError) as exc:
+        return fail(exc, 409)
+    return Response({"added": len(created), "campaign_id": job.campaign.public_id, "workspace": workspace_json(job.business)})
 
 
 @api_view(["POST"])

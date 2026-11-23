@@ -77,6 +77,20 @@ The model returns ideas, supporting facts and exact quotes, proposed actions, as
 
 Django validates schema/lengths, citation membership, exact quote substrings (normalized whitespace/case), numbers in factual claims, numeric success thresholds against supplied context, and unsupported numbers in quoted proposed public copy. Recommendation observations must exactly match saved channel/source/metric/value tuples. Reported conflicts force `needs_information` and discard proposals. One targeted correction is allowed for invalid output. These checks do **not** prove that a paraphrased claim is entailed by a quote or that advice is sensible. Review all output; there is no automatic publishing or causal inference guarantee.
 
+## AI post drafting
+
+After a strategy is accepted, **Draft posts** (campaign tab, or the button on the campaign plan) queues a `content` job: `accepted strategy + goal channels + business profile + retrieved evidence → qwen3:4b → validators → review → owner adds selected drafts to the content queue`. Prompt version `rag-content-v1`.
+
+The model returns one post per goal channel (at most six): platform, topic, caption, call to action, hashtags, an image idea, and 1–3 supporting facts with exact quotes. Before any draft is shown, and again after owner edits, Django rejects a draft when:
+
+- a supporting fact does not quote a retrieved passage exactly;
+- public copy (caption, call to action, hashtags) contains a number, price or date not written in the documents or business profile;
+- public copy contains a link not written in the documents;
+- public copy contains a guarantee, weight-loss or medical promise, an unverifiable superlative ("best in town", "#1"), "100%" or "risk-free";
+- the platform is not one of the goal's channels, or the caption/hashtags exceed platform limits (Instagram 2,200 chars/8 tags, Facebook 2,000/3, LinkedIn 3,000/3).
+
+Reported conflicts force `needs_information`. Drafting never touches the content queue; `POST /api/ai/generations/{uuid}/accept-posts` adds only the drafts the owner selects (as `Awaiting`, with their cited evidence), once per generation, and refuses if documents, goal or strategy changed since drafting. Approval, scheduling and publishing remain separate owner steps. Number words ("twelve") and paraphrased claims are not verified; review every draft.
+
 Snapshots detect changes to the business, products, goal, active documents or result rows between generation and acceptance. Acceptance is owner-scoped, transactional and idempotent. Title/action edits are explicitly user-authored changes and validated for shape/length. Accepting creates or updates the campaign belonging to that goal; source evidence remains inspectable until deletion. Failed generation does not replace an accepted strategy.
 
 ## Relevant endpoints
@@ -85,9 +99,11 @@ Snapshots detect changes to the business, products, goal, active documents or re
 - `POST /api/sources/{id}/retry`, `DELETE /api/sources/{id}`.
 - `GET /api/knowledge/readiness`; `POST /api/knowledge/search` with `query`.
 - `PUT /api/goals`: validated goal fields → workspace with real goal ID.
-- `POST /api/ai/generations`: `{kind: "strategy", goal_id}` or `{kind: "recommendation", campaign_id}` → 202.
+- `POST /api/ai/generations`: `{kind: "strategy", goal_id}`, `{kind: "recommendation", campaign_id}` or `{kind: "content", campaign_id}` (needs an accepted strategy) → 202.
+- `GET /api/ai/generations?campaign_id=…&kind=content`: latest jobs for a campaign.
 - `GET /api/ai/generations/{uuid}`: state, evidence, output, stale flag.
 - `POST /api/ai/generations/{uuid}/accept`: `idea_index` plus optional `edits` (`title`, `proposed_actions`).
+- `POST /api/ai/generations/{uuid}/accept-posts`: `{posts: [{index, caption?, call_to_action?}]}` → adds selected drafts to the content queue.
 - `GET /api/campaigns/{id}/plan`: actual saved plan.
 
 All endpoints require the existing DRF token authentication. Generation requests allow one active job/business and at most five new requests/minute. Retrieval is synchronous; it has bounded inputs but no distributed/global rate limiter. The existing local-demo auth and development-server setup need production hardening before public deployment.
@@ -107,6 +123,6 @@ A headless browser smoke test is available at `scripts/test-rag-browser.mjs`. It
 
 ## Remaining boundaries
 
-No OCR, DOCX parsing, website crawling, reranker, fine-tuning, automatic source authority/date resolution, or semantic entailment verifier. Source deletion is coarse-grained: it invalidates all generated suggestions for the business. The pre-existing social/publishing simulation and other dashboard demo values remain outside this PR. AI content/post generation is not implemented; this feature generates strategies and recommendations.
+No OCR, DOCX parsing, website crawling, reranker, fine-tuning, automatic source authority/date resolution, or semantic entailment verifier. Source deletion is coarse-grained: it invalidates all generated suggestions for the business. The pre-existing social/publishing simulation and other dashboard demo values remain outside this PR. AI post drafting is implemented (see above); publishing to social platforms is not.
 
 References: [Ollama embeddings](https://docs.ollama.com/capabilities/embeddings), [embedding API](https://docs.ollama.com/api/embed), [structured outputs](https://docs.ollama.com/capabilities/structured-outputs), [pypdf extraction](https://pypdf.readthedocs.io/en/stable/user/extract-text.html).

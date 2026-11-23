@@ -8,6 +8,7 @@ urlpatterns = [
     path("ai/generations", rag_views.generations),
     path("ai/generations/<uuid:job_id>", rag_views.generation_detail),
     path("ai/generations/<uuid:job_id>/accept", rag_views.accept_generation),
+    path("ai/generations/<uuid:job_id>/accept-posts", rag_views.accept_posts),
     path("health", views.health),
     path("auth/login", views.login),
     path("auth/signup", views.signup),

@@ -23,8 +23,11 @@ export default function CampaignPlan() {
       <p className="mb-2 text-sm"><b>Audience:</b> {plan.audience}</p>
       <p className="mb-4 text-sm"><b>Schedule:</b> {plan.date_range}</p>
       <ol className="list-decimal space-y-2 pl-5">{plan.actions.map((action, i) => <li key={i}>{action}</li>)}</ol>
-      {plan.goal_id && <Link className="mt-5 inline-block font-medium text-brand-700" to={`/goals/${plan.goal_id}/strategy`}>Review strategy evidence and alternatives</Link>}
-      <p className="mt-4 text-sm text-slate-500">Acceptance saves your plan. It does not generate posts, schedule work, or publish to social accounts.</p>
+      <div className="mt-5 flex flex-wrap items-center gap-4">
+        <Link className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700" to={`/campaigns/${plan.id}/drafts`}>Draft posts with AI</Link>
+        {plan.goal_id && <Link className="font-medium text-brand-700" to={`/goals/${plan.goal_id}/strategy`}>Review strategy evidence and alternatives</Link>}
+      </div>
+      <p className="mt-4 text-sm text-slate-500">Drafts follow this strategy and cite your documents. Nothing is scheduled or published until you approve it.</p>
     </Card>
   </>;
 }
