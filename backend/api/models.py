@@ -152,6 +152,12 @@ class SocialAccount(models.Model):
     business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="accounts")
     platform = models.CharField(max_length=40)
     connected = models.BooleanField(default=False)
+    # Filled only by a real OAuth connect (Instagram today). Never sent to the browser.
+    external_id = models.CharField(max_length=64, blank=True)
+    username = models.CharField(max_length=100, blank=True)
+    # shortcut: token stored unencrypted in local SQLite; encrypt at rest before any shared deployment.
+    access_token = models.TextField(blank=True)
+    token_expires_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ("business", "platform")

@@ -1,4 +1,5 @@
-"""Local-only Ollama boundary; no credentials, tools, proxy forwarding, or redirects."""
+"""Model boundary. Embeddings: local-only Ollama. Chat: local Ollama (default) or Groq.
+No tools, proxy forwarding or redirects; the Groq key is never included in errors or logs."""
 import json
 import math
 import socket
@@ -61,7 +62,80 @@ def embed(texts):
     return normalized
 
 
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"  # fixed host: the key is only ever sent here
+STRICT_DROP = {"minLength", "maxLength", "minItems", "maxItems", "pattern", "minimum", "maximum", "title", "default", "description"}
+
+
+def chat_model_name():
+    return f"groq:{settings.GROQ_CHAT_MODEL}" if settings.AI_CHAT_PROVIDER == "groq" else settings.OLLAMA_CHAT_MODEL
+
+
+def strict_schema(node):
+    """Groq strict mode needs every property required and additionalProperties false, and does not
+    document length/pattern keywords. Pydantic still enforces those limits after the response."""
+    if isinstance(node, list):
+        return [strict_schema(x) for x in node]
+    if not isinstance(node, dict):
+        return node
+    out = {k: strict_schema(v) for k, v in node.items() if k not in STRICT_DROP}
+    if out.get("type") == "object" or "properties" in out:
+        out["additionalProperties"] = False
+        out["required"] = list(out.get("properties", {}))
+    return out
+
+
+def groq_chat(messages, schema, timeout=None):
+    if settings.AI_CHAT_PROVIDER != "groq":
+        raise AIError("Groq is not the configured provider.")
+    if not settings.GROQ_API_KEY:
+        raise AIError("Set GROQ_API_KEY in the API and worker shells, or use AI_CHAT_PROVIDER=ollama.")
+    payload = {"model": settings.GROQ_CHAT_MODEL, "messages": messages, "temperature": 0.1, "max_completion_tokens": 4000,
+               "response_format": {"type": "json_schema", "json_schema": {"name": "marketminds_answer", "strict": True,
+                                                                          "schema": strict_schema(schema)}}}
+    if settings.GROQ_CHAT_MODEL.startswith("openai/gpt-oss"):
+        payload["reasoning_effort"] = "low"
+    req = Request(GROQ_URL, data=json.dumps(payload).encode(), headers={
+        "Content-Type": "application/json", "Authorization": f"Bearer {settings.GROQ_API_KEY}",
+        "User-Agent": "MarketMinds/0.1"})  # Groq's Cloudflare blocks the default Python-urllib agent (403, error 1010)
+    try:
+        with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=timeout or settings.AI_TIMEOUT_SECONDS) as response:
+            raw = response.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024:
+            raise AIError("The model response was too large. Try a smaller request.")
+        data = json.loads(raw)
+    except HTTPError as exc:
+        if exc.code in (401, 403):
+            raise AIError("Groq rejected the API key. Check GROQ_API_KEY.") from None
+        if exc.code == 429:
+            raise AIError("Groq rate limit reached. Wait a minute and retry.") from None
+        if exc.code == 404:
+            raise AIError("The configured Groq model is unavailable. Check GROQ_CHAT_MODEL.") from None
+        if exc.code == 400:
+            raise AIError("Groq could not produce an answer in the required format. Retry, or try another GROQ_CHAT_MODEL.") from None
+        raise AIError("Groq is unavailable right now. Retry shortly.") from None
+    except (TimeoutError, socket.timeout):
+        raise AIError("Groq timed out. Retry or use a narrower goal.") from None
+    except URLError:
+        raise AIError("Cannot reach Groq. Check the internet connection.") from None
+    except (ValueError, TypeError, OSError):
+        raise AIError("Groq returned an unreadable response.") from None
+    try:
+        choice = data["choices"][0]
+        content = choice["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        raise AIError("Groq returned no usable answer.") from None
+    if choice.get("finish_reason") == "length":
+        raise AIError("The model did not finish its answer. Retry with a narrower goal.")
+    if not isinstance(content, str):
+        raise AIError("Groq returned no usable answer.")
+    return content
+
+
 def chat(messages, schema, timeout=None):
+    if settings.AI_CHAT_PROVIDER == "groq":
+        return groq_chat(messages, schema, timeout=timeout)
+    if settings.AI_CHAT_PROVIDER != "ollama":
+        raise AIError("AI_CHAT_PROVIDER must be ollama or groq.")
     data = request("/api/chat", {
         "model": settings.OLLAMA_CHAT_MODEL, "messages": messages, "format": schema,
         "stream": False, "think": False, "keep_alive": "10m",

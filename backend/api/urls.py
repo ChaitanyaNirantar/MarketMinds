@@ -25,6 +25,8 @@ urlpatterns = [
     path("campaigns/generate-content", views.generate_content),
     path("content/bulk-status", views.bulk_content_status),
     path("content/<str:content_id>", views.update_content),
+    path("instagram/connect", views.instagram_connect),
+    path("instagram/callback", views.instagram_callback),
     path("accounts/<str:platform>/connect", views.connect_account),
     path("posts/<str:post_id>/retry", views.retry_post),
     path("posts/<str:post_id>/move", views.move_post),

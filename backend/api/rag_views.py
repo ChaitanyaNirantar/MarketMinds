@@ -186,7 +186,7 @@ def generations(request):
                 return fail("Please wait: at most five generation requests per minute.", 429)
             if b.ai_jobs.exclude(kind="index").filter(status__in=["queued", "running"]).exists():
                 return fail("A generation is already queued or running. Open it from the strategy page.", 409)
-            job = AIJob(business=b, goal=goal, campaign=campaign, kind=kind, model=settings.OLLAMA_CHAT_MODEL)
+            job = AIJob(business=b, goal=goal, campaign=campaign, kind=kind, model=client.chat_model_name())
             if kind == "recommendation":
                 job.prompt_version = "rag-rec-v3"
             elif kind == "content":

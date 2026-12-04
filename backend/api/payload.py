@@ -43,6 +43,7 @@ def workspace_json(business: Business):
     campaign = business.campaigns.filter(is_current=True).first() or business.campaigns.order_by("id").first()
     strategy = getattr(current_goal, "strategy", None) if current_goal else None
     accounts = {a.platform: a.connected for a in business.accounts.all()}
+    account_names = {a.platform: a.username for a in business.accounts.all() if a.connected and a.username}
     for p in ("LinkedIn", "Instagram", "Facebook"):
         accounts.setdefault(p, False)
 
@@ -156,6 +157,7 @@ def workspace_json(business: Business):
         "phases": phases,
         "content": content,
         "accounts": accounts,
+        "accountNames": account_names,
         "posts": [
             {
                 "id": p.public_id,

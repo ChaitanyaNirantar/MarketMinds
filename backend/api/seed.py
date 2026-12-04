@@ -185,7 +185,7 @@ def seed_demo(reset=True):
 
     SocialAccount.objects.bulk_create([
         SocialAccount(business=business, platform="LinkedIn", connected=True),
-        SocialAccount(business=business, platform="Instagram", connected=True),
+        SocialAccount(business=business, platform="Instagram", connected=False),  # real connect only, via Instagram login
         SocialAccount(business=business, platform="Facebook", connected=False),
     ])
 

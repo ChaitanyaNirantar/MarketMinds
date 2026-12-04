@@ -16,6 +16,12 @@ from .models import (
     ScheduledPost,
     SocialAccount,
 )
+from urllib.parse import urlencode
+
+from django.conf import settings
+from django.http import HttpResponseRedirect
+
+from . import instagram
 from .payload import SAMPLE_RESULTS, current_campaign, source_json, workspace_json
 from .seed import seed_demo
 
@@ -160,6 +166,8 @@ def update_content(request, content_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def connect_account(request, platform):
+    if platform == "Instagram":
+        return Response({"detail": "Instagram connects through Instagram login."}, status=400)
     b = business_of(request)
     account, _ = SocialAccount.objects.get_or_create(business=b, platform=platform)
     account.connected = True
@@ -300,3 +308,28 @@ def dismiss_recommendation(request):
         rec.save()
     return ok_workspace(b)
 
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def instagram_connect(request):
+    if not instagram.configured():
+        return Response({"detail": "Instagram is not set up yet. Add INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET to marketminds.env and restart."}, status=400)
+    return Response({"url": instagram.login_url(business_of(request).id)})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])  # Meta redirects the browser here without our auth token; the signed state proves the business.
+def instagram_callback(request):
+    back = settings.PUBLIC_APP_URL.rstrip("/") + "/schedule?"
+    if request.GET.get("error"):
+        return HttpResponseRedirect(back + urlencode({"instagram_error": "Instagram connection was cancelled."}))
+    try:
+        business = Business.objects.filter(id=instagram.business_id_from_state(request.GET.get("state"))).first()
+        if not business or not request.GET.get("code"):
+            raise instagram.InstagramError("Instagram did not send a login code. Press Connect again.")
+        fields = instagram.exchange_code(request.GET["code"])
+    except instagram.InstagramError as exc:
+        return HttpResponseRedirect(back + urlencode({"instagram_error": str(exc)}))
+    SocialAccount.objects.update_or_create(business=business, platform="Instagram", defaults={"connected": True, **fields})
+    return HttpResponseRedirect(back + urlencode({"instagram": "connected"}))

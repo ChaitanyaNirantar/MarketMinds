@@ -72,6 +72,7 @@ export interface Workspace {
   campaigns: { name: string; members: number | null; status: string; to: string }[];
   content: ContentItem[];
   accounts: Record<Platform, boolean>;
+  accountNames?: Partial<Record<Platform, string>>;
   posts: ScheduledPost[];
   results: ChannelResult[];
   websiteOutcomes: { visits: number; leads: number; source: string } | null;
@@ -118,6 +119,8 @@ interface AppState {
 
   accounts: Record<Platform, boolean>;
   connect: (p: Platform) => Promise<void>;
+  accountNames: Partial<Record<Platform, string>>;
+  connectInstagram: () => Promise<void>;
 
   posts: ScheduledPost[];
   retryPost: (id: string) => Promise<void>;
@@ -149,6 +152,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [sources, setSources] = useState<Source[]>([]);
   const [content, setContent] = useState<ContentItem[]>([]);
   const [accounts, setAccounts] = useState<Record<Platform, boolean>>(emptyAccounts);
+  const [accountNames, setAccountNames] = useState<Partial<Record<Platform, string>>>({});
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
   const [results, setResultsState] = useState<ChannelResult[]>([]);
   const [business, setBusiness] = useState<BusinessProfile>(emptyBusiness);
@@ -181,6 +185,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setCampaigns(ws.campaigns);
     setContent(ws.content);
     setAccounts({ ...emptyAccounts, ...ws.accounts });
+    setAccountNames(ws.accountNames ?? {});
     setPosts(ws.posts);
     setResultsState(ws.results);
     setWebsiteOutcomes(ws.websiteOutcomes);
@@ -312,6 +317,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       connect: async (p) => {
         await run(() => api(`/accounts/${p}/connect`, { method: 'POST', body: {} }));
       },
+      accountNames,
+      connectInstagram: async () => {
+        try {
+          const { url } = await api<{ url: string }>('/instagram/connect', { method: 'POST', body: {} });
+          window.location.assign(url); // Instagram's own login page; it redirects back to /schedule
+        } catch (err) {
+          setApiError(err instanceof Error ? err.message : 'Request failed');
+          throw err;
+        }
+      },
       posts,
       retryPost: async (id) => {
         await run(() => api(`/posts/${id}/retry`, { method: 'POST', body: {} }));
@@ -359,6 +374,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       sources,
       content,
       accounts,
+      accountNames,
       posts,
       results,
       toasts,
