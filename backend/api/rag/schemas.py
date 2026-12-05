@@ -113,6 +113,8 @@ class Post(StrictModel):
     platform: Platform
     topic: Annotated[str, Field(min_length=1, max_length=120)]
     caption: Annotated[str, Field(min_length=20, max_length=3000)]
+    # Three alternative opening lines; the caption starts with the first. Owners pick the one they like.
+    hooks: Annotated[list[Annotated[str, Field(min_length=3, max_length=125)]], Field(min_length=3, max_length=3)]
     call_to_action: Annotated[str, Field(min_length=1, max_length=120)]
     hashtags: Annotated[list[Annotated[str, Field(pattern=r"^#[A-Za-z0-9_]{1,50}$")]], Field(max_length=8)]
     image_idea: Annotated[str, Field(min_length=1, max_length=300)]
@@ -155,7 +157,7 @@ def validate_posts(raw, evidence, context):
             raise ValueError(f"The {post.platform} caption is too long.")
         if len(post.hashtags) > max_tags:
             raise ValueError(f"Use at most {max_tags} hashtags on {post.platform}.")
-        public = " ".join([post.caption, post.call_to_action, " ".join(post.hashtags)])
+        public = " ".join([post.caption, post.call_to_action, " ".join(post.hashtags), " ".join(post.hooks)])
         if numbers(public) - allowed_numbers:
             raise ValueError("Public copy contains numbers, prices or dates that are not in your documents; remove them.")
         if {l.lower().rstrip(".,)") for l in links(public)} - allowed_links:

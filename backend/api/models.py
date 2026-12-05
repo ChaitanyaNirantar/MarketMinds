@@ -7,6 +7,10 @@ def private_document_path(instance, filename):
     return f"knowledge/{instance.business_id}/{uuid.uuid4().hex}"
 
 
+def post_image_path(instance, filename):
+    return f"post_images/{instance.campaign_id}/{uuid.uuid4().hex}.{filename.rsplit('.', 1)[-1]}"
+
+
 class Business(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="business")
     name = models.CharField(max_length=200, blank=True)
@@ -143,6 +147,9 @@ class ContentItem(models.Model):
     image_idea = models.CharField(max_length=300, blank=True)
     evidence = models.JSONField(default=list, blank=True)
     generation_id = models.CharField(max_length=40, blank=True)
+    # Served only through a signed link (see post_images.py); never a public MEDIA_URL.
+    image = models.FileField(upload_to=post_image_path, blank=True)
+    image_ai = models.BooleanField(default=False)  # shown as "AI-generated" so owners can label it on Instagram
 
     class Meta:
         unique_together = ("campaign", "public_id")

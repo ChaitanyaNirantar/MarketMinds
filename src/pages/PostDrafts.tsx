@@ -3,14 +3,23 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api';
 import { CampaignTabs } from '../components/Layout';
 import { Button, Card, PageHeader, PlatformTag } from '../components/ui';
+import { IG_FOLD, PostPreview } from '../components/PostPreview';
 import type { AIJob, DraftPost } from '../rag';
 import { useApp, type Workspace } from '../store/AppStore';
+
+// Replace whichever hook the caption opens with; if the owner rewrote it, put the new hook on its own first line.
+function swapHook(caption: string, hooks: string[], next: string) {
+  const current = hooks.find((h) => caption.startsWith(h));
+  return current ? next + caption.slice(current.length) : `${next}\n${caption}`;
+}
 
 interface Choice { selected: boolean; caption: string; cta: string }
 
 function DraftCard({ post, index, job, choice, onChange, disabled }: {
   post: DraftPost; index: number; job: AIJob; choice: Choice; onChange: (c: Choice) => void; disabled: boolean;
 }) {
+  const { business, accountNames } = useApp();
+  const hook = post.hooks?.find((h) => choice.caption.startsWith(h)) ?? choice.caption.split('\n')[0];
   return (
     <Card className="mb-5 p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -22,17 +31,41 @@ function DraftCard({ post, index, job, choice, onChange, disabled }: {
         <PlatformTag platform={post.platform} full />
       </div>
 
-      <label className="label" htmlFor={`caption-${index}`}>Caption (edit before adding; your edits are checked again)</label>
-      <textarea id={`caption-${index}`} className="input" rows={6} value={choice.caption} disabled={disabled}
-        onChange={(e) => onChange({ ...choice, caption: e.target.value })} />
-      <p className="mt-1 text-right text-xs text-slate-500">{choice.caption.length} characters</p>
+      <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
+        <div>
+          {post.hooks?.length ? (
+            <fieldset className="mb-3">
+              <legend className="label">Pick the opening line (the hook)</legend>
+              <div className="flex flex-col gap-1.5">
+                {post.hooks.map((h) => (
+                  <button key={h} type="button" disabled={disabled} aria-pressed={hook === h}
+                    onClick={() => onChange({ ...choice, caption: swapHook(choice.caption, post.hooks ?? [], h) })}
+                    className={`rounded-lg border px-3 py-2 text-left text-sm ${hook === h ? 'border-brand-600 bg-brand-50 font-medium' : 'border-slate-200 hover:bg-slate-50'}`}>
+                    {h}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+          <label className="label" htmlFor={`caption-${index}`}>Caption (edit before adding; your edits are checked again)</label>
+          <textarea id={`caption-${index}`} className="input" rows={6} value={choice.caption} disabled={disabled}
+            onChange={(e) => onChange({ ...choice, caption: e.target.value })} />
+          <p className="mt-1 flex justify-between gap-3 text-xs text-slate-500">
+            <span>{post.platform === 'Instagram' && hook.length > IG_FOLD ? `Hook runs past Instagram's “… more” cut (${IG_FOLD} characters); shorten the first line.` : ''}</span>
+            <span>{choice.caption.length} characters</span>
+          </p>
 
-      <label className="label mt-3" htmlFor={`cta-${index}`}>Call to action</label>
-      <input id={`cta-${index}`} className="input" maxLength={120} value={choice.cta} disabled={disabled}
-        onChange={(e) => onChange({ ...choice, cta: e.target.value })} />
+          <label className="label mt-3" htmlFor={`cta-${index}`}>Call to action</label>
+          <input id={`cta-${index}`} className="input" maxLength={120} value={choice.cta} disabled={disabled}
+            onChange={(e) => onChange({ ...choice, cta: e.target.value })} />
 
-      {post.hashtags.length > 0 && <p className="mt-3 text-sm text-brand-700">{post.hashtags.join(' ')}</p>}
-      <p className="mt-3 text-sm"><b>Image idea:</b> {post.image_idea}</p>
+          {post.hashtags.length > 0 && <p className="mt-3 text-sm text-brand-700">{post.hashtags.join(' ')}</p>}
+          <p className="mt-3 text-sm"><b>Image idea:</b> {post.image_idea}</p>
+        </div>
+        <PostPreview platform={post.platform} name={business.name || 'Your business'} location={business.location}
+          username={accountNames.Instagram}
+          item={{ id: `${job.id}-${index}`, topic: post.topic, cta: choice.cta, caption: choice.caption, hashtags: post.hashtags, format: 'Post' }} />
+      </div>
 
       <h3 className="mt-4 font-semibold">Grounded in your documents — verify before adding</h3>
       {post.supporting_facts.map((fact, i) => {

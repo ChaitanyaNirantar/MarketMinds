@@ -1,0 +1,86 @@
+"""Post images: upload checks, Gemini generation (mocked), signed viewing links and ownership."""
+import base64
+import io
+import json
+import shutil
+import tempfile
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from api import post_images
+from api.models import Business, Campaign, ContentItem
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
+MEDIA = tempfile.mkdtemp()
+
+
+def gemini_reply(*_args, **_kwargs):
+    return {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "image/png", "data": base64.b64encode(PNG).decode()}}]}}]}
+
+
+@override_settings(MEDIA_ROOT=MEDIA, GEMINI_API_KEY="g-key")
+class PostImageTests(TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA, ignore_errors=True)
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="owner", password="testing-password")
+        business = Business.objects.create(user=self.user, name="Harbor Yoga", industry="yoga studio", location="Urbana, IL")
+        campaign = Campaign.objects.create(business=business, public_id="c1", name="Fall", is_current=True)
+        self.item = ContentItem.objects.create(campaign=campaign, public_id="p1", topic="Beginner classes", format="Post",
+                                               platform="Instagram", phase="AI draft", image_idea="Instructor guiding a beginner")
+        self.api = APIClient()
+        self.api.force_authenticate(self.user)
+
+    def upload(self, data, **extra):
+        return self.api.post("/api/content/p1/image", {"image": SimpleUploadedFile("x.bin", data), **extra}, format="multipart")
+
+    def image_url(self, response):
+        return next(c for c in response.json()["content"] if c["id"] == "p1")["imageUrl"]
+
+    def test_upload_checks_bytes_and_serves_through_signed_link_only(self):
+        self.assertEqual(self.upload(b"%PDF-1.4 not an image").status_code, 400)
+        r = self.upload(PNG)
+        self.assertEqual(r.status_code, 200)
+        url = self.image_url(r)
+        self.assertTrue(url.startswith("/api/media/"))
+        self.assertEqual(b"".join(APIClient().get(url).streaming_content), PNG)  # no auth needed: the link is the permission
+        self.assertEqual(APIClient().get(url[:-3] + "xyz").status_code, 404)  # tampered link
+        self.item.refresh_from_db()
+        self.assertFalse(self.item.image_ai)
+
+    def test_generate_labels_ai_and_card_over_it_keeps_label(self):
+        with patch("api.post_images.urllib.request.OpenerDirector.open") as opened:
+            opened.return_value.__enter__.return_value = io.BytesIO(json.dumps(gemini_reply()).encode())
+            r = self.api.post("/api/content/p1/image/generate", {"idea": "Sunrise class by the window"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        sent = opened.call_args[0][0]
+        self.assertIn(b"Sunrise class by the window", sent.data)
+        self.assertEqual(sent.get_header("X-goog-api-key"), "g-key")
+        self.item.refresh_from_db()
+        self.assertTrue(self.item.image_ai)
+        self.upload(JPG, keep_ai_label="1")
+        self.item.refresh_from_db()
+        self.assertTrue(self.item.image_ai)
+        self.upload(JPG)  # a fresh photo of their own is not AI
+        self.item.refresh_from_db()
+        self.assertFalse(self.item.image_ai)
+
+    @override_settings(GEMINI_API_KEY="")
+    def test_generate_without_key_explains_setup(self):
+        r = self.api.post("/api/content/p1/image/generate", {}, format="json")
+        self.assertEqual(r.status_code, 502)
+        self.assertIn("GEMINI_API_KEY", r.json()["detail"])
+
+    def test_other_owner_cannot_touch_the_post(self):
+        other = APIClient()
+        other.force_authenticate(get_user_model().objects.create_user(username="other", password="testing-password"))
+        r = other.post("/api/content/p1/image", {"image": SimpleUploadedFile("x.png", PNG)}, format="multipart")
+        self.assertEqual(r.status_code, 404)

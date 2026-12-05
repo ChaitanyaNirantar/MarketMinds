@@ -38,6 +38,7 @@ def strategy_answer(evidence):
 
 def post(evidence, **overrides):
     item = {"platform": "Instagram", "topic": "Beginner classes", "caption": CAPTION,
+            "hooks": ["New to yoga?", "Stiff after a long week at a desk?", "Your first class can be gentle."],
             "call_to_action": "Book an introductory class", "hashtags": ["#HarborYoga", "#BeginnerYoga"],
             "image_idea": "An instructor guiding a beginner through a simple pose in natural light.",
             "supporting_facts": [{"claim": "Beginner classes are offered.", "citation_id": evidence[0]["citation_id"], "quote": QUOTE}]}
@@ -143,6 +144,8 @@ class PostDraftTests(TestCase):
             "channel": {"platform": "LinkedIn"},
             "link": {"call_to_action": "Book at harboryoga.com/intro"},
             "too many tags": {"hashtags": [f"#tag{i}" for i in range(9)]},
+            "invented price in a hook": {"hooks": ["First class only $5", "b two", "c three"]},
+            "only two hooks": {"hooks": ["New to yoga?", "Stiff after work?"]},
             "bad quote": {"supporting_facts": [{"claim": "Classes exist.", "citation_id": "S1", "quote": "Harbor Yoga offers advanced classes."}]},
         }
         for name, override in bad.items():

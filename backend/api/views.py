@@ -19,9 +19,11 @@ from .models import (
 from urllib.parse import urlencode
 
 from django.conf import settings
-from django.http import HttpResponseRedirect
+from django.core import signing
+from django.core.files.base import ContentFile
+from django.http import FileResponse, Http404, HttpResponseRedirect
 
-from . import instagram
+from . import instagram, post_images
 from .payload import SAMPLE_RESULTS, current_campaign, source_json, workspace_json
 from .seed import seed_demo
 
@@ -333,3 +335,67 @@ def instagram_callback(request):
         return HttpResponseRedirect(back + urlencode({"instagram_error": str(exc)}))
     SocialAccount.objects.update_or_create(business=business, platform="Instagram", defaults={"connected": True, **fields})
     return HttpResponseRedirect(back + urlencode({"instagram": "connected"}))
+
+
+def content_of(request, content_id):
+    return ContentItem.objects.filter(campaign__business=business_of(request), public_id=content_id).first()
+
+
+def save_image(item, data, ext, ai):
+    old = item.image.name if item.image else ""
+    item.image.save(f"post.{ext}", ContentFile(data), save=False)
+    item.image_ai = ai
+    item.save(update_fields=["image", "image_ai"])
+    if old:
+        item.image.storage.delete(old)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def upload_post_image(request, content_id):
+    item = content_of(request, content_id)
+    if not item:
+        return Response({"detail": "Content not found."}, status=404)
+    upload = request.FILES.get("image")
+    if not upload or upload.size > post_images.MAX_BYTES:
+        return Response({"detail": "Choose a JPG, PNG or WebP image under 8 MB."}, status=400)
+    data = upload.read()
+    ext = post_images.kind_of(data)
+    if not ext:
+        return Response({"detail": "Choose a JPG, PNG or WebP image under 8 MB."}, status=400)
+    # A branded card drawn over an AI photo keeps its AI label; a fresh upload never claims one.
+    keep_ai = item.image_ai and request.data.get("keep_ai_label") == "1"
+    save_image(item, data, ext, keep_ai)
+    return ok_workspace(item.campaign.business)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def generate_post_image(request, content_id):
+    item = content_of(request, content_id)
+    if not item:
+        return Response({"detail": "Content not found."}, status=404)
+    idea = (request.data.get("idea") or "").strip()
+    if idea:
+        item.image_idea = idea[:300]
+        item.save(update_fields=["image_idea"])
+    # shortcut: waits on Gemini inside the request (~10-30 s); move to the AI worker queue if it ever runs on a shared server.
+    try:
+        data, ext = post_images.generate(post_images.prompt_for(item, item.campaign.business))
+    except post_images.ImageError as exc:
+        return Response({"detail": str(exc)}, status=502)
+    save_image(item, data, ext, True)
+    return ok_workspace(item.campaign.business)
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])  # <img> tags and Instagram can't send our token; the signed name is the permission.
+def post_media(_request, token):
+    try:
+        name = post_images.name_from_token(token)
+    except signing.BadSignature:
+        raise Http404
+    item = ContentItem.objects.filter(image=name).first()
+    if not item:
+        raise Http404
+    return FileResponse(item.image.open("rb"))

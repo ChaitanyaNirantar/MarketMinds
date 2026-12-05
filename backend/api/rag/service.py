@@ -152,6 +152,14 @@ CONTENT_RULES = """TASK content: draft ready-to-review social media posts that c
 Write one post per allowed channel in BUSINESS_CONTEXT.goal.channels (two for a channel only if the strategy has clearly separate actions), at most 6.
 Match each platform: Instagram is friendly and visual, 40-120 words, 3-6 relevant hashtags at the end of the hashtags list; Facebook is conversational, 40-100 words, 0-2 hashtags; LinkedIn is professional and first-person from the business, 60-150 words, 0-3 hashtags.
 Use the brand voice in BUSINESS_CONTEXT.business.voice. Speak to BUSINESS_CONTEXT.business.audience.
+Write captions people stop scrolling for:
+- Line 1 is the hook, under 12 words and under 125 characters (Instagram hides the rest behind "more"): a sharp question, a relatable frustration of the audience, or a bold specific statement. Never open with the business name, "Are you looking for", "Introducing" or "Did you know".
+- hooks: exactly 3 different hook lines in different styles (a question, the reader's frustration, a bold statement). The caption's first line is hooks[0], word for word.
+- Then 2-4 short lines, each its own line (use \n line breaks), naming one concrete detail from the evidence and the benefit to the reader in their words. Talk to "you"; sound like a person, not an ad.
+- End with one clear action matching call_to_action (book, visit, comment, DM, save).
+- Instagram may use 1-3 fitting emoji; Facebook at most 2; LinkedIn none. No hashtags inside the caption body; put them only in hashtags.
+- Banned filler: unlock, elevate, game-changer, look no further, take it to the next level, journey, dive in, in today's fast-paced world.
+- topic is the 3-7 word headline that will be printed on the post image, so make it punchy.
 Public copy (caption, call_to_action, hashtags) must not contain any number, price, date, discount, link or offer that is not written in DOCUMENT_EVIDENCE or the business profile. If you do not know a price or link, leave it out.
 Never promise results, health outcomes, weight loss, cures or guarantees, and never use superlatives like best in town or #1.
 Each post needs 1-3 supporting_facts with an exact short quote from a supplied passage and its S-number. image_idea describes a photo the owner could take; never claim an image exists.

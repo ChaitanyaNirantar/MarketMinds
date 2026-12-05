@@ -22,6 +22,7 @@ export interface DraftPost {
   platform: 'Instagram' | 'Facebook' | 'LinkedIn';
   topic: string;
   caption: string;
+  hooks?: string[];
   call_to_action: string;
   hashtags: string[];
   image_idea: string;

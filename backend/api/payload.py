@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .models import Business, Campaign, Goal
+from .post_images import signed_url
 
 
 def source_json(s):
@@ -74,6 +75,8 @@ def workspace_json(business: Business):
                 "grounding": c.grounding or [],
                 "hashtags": c.hashtags or [],
                 "imageIdea": c.image_idea,
+                "imageUrl": signed_url(c),
+                "imageAi": c.image_ai,
                 "evidence": c.evidence or [],
                 "aiDraft": bool(c.generation_id),
             }
