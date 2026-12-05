@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .models import Business, Campaign, Goal
+from .post_images import signed_url
 
 
 def source_json(s):
@@ -43,6 +44,7 @@ def workspace_json(business: Business):
     campaign = business.campaigns.filter(is_current=True).first() or business.campaigns.order_by("id").first()
     strategy = getattr(current_goal, "strategy", None) if current_goal else None
     accounts = {a.platform: a.connected for a in business.accounts.all()}
+    account_names = {a.platform: a.username for a in business.accounts.all() if a.connected and a.username}
     for p in ("LinkedIn", "Instagram", "Facebook"):
         accounts.setdefault(p, False)
 
@@ -71,6 +73,12 @@ def workspace_json(business: Business):
                 "caption": c.caption,
                 "cta": c.cta,
                 "grounding": c.grounding or [],
+                "hashtags": c.hashtags or [],
+                "imageIdea": c.image_idea,
+                "imageUrl": signed_url(c),
+                "imageAi": c.image_ai,
+                "evidence": c.evidence or [],
+                "aiDraft": bool(c.generation_id),
             }
             for c in campaign.content.all()
         ]
@@ -152,6 +160,7 @@ def workspace_json(business: Business):
         "phases": phases,
         "content": content,
         "accounts": accounts,
+        "accountNames": account_names,
         "posts": [
             {
                 "id": p.public_id,

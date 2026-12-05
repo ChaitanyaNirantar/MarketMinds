@@ -143,6 +143,7 @@ export default function Layout() {
 
 const campaignTabs = [
   { label: 'Plan', to: '/campaigns/7' },
+  { label: 'Draft posts', to: '/campaigns/7/drafts' },
   { label: 'Content', to: '/campaigns/7/content' },
   { label: 'Results', to: '/campaigns/7/results' },
   { label: 'Analytics', to: '/campaigns/7/analytics' },

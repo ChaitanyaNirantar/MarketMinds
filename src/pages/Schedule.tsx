@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CalendarCheck, Download, Lock, Plug } from 'lucide-react';
 import { Button, Card, PageHeader, PlatformTag, StatusChip } from '../components/ui';
 import { PLATFORMS, type Platform } from '../data/mock';
@@ -9,9 +10,19 @@ const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const dates = [2, 3, 4, 5, 6, 7, 8];
 
 export default function Schedule() {
-  const { accounts, connect, posts, retryPost, movePost, content, scheduleApproved, notify } = useApp();
+  const { accounts, accountNames, connect, connectInstagram, posts, retryPost, movePost, content, scheduleApproved, notify } = useApp();
   const [dragId, setDragId] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<Platform | null>(null);
+  const [params, setParams] = useSearchParams();
+
+  // Instagram's login page sends the owner back here with the outcome in the URL.
+  useEffect(() => {
+    const ok = params.get('instagram');
+    const error = params.get('instagram_error');
+    if (!ok && !error) return;
+    notify(error ?? 'Instagram connected');
+    setParams({}, { replace: true });
+  }, [params, setParams, notify]);
 
   const scheduledTitles = new Set(posts.map((p) => p.title));
   const approvedPending = content.filter((c) => c.status === 'Approved' && !scheduledTitles.has(c.topic));
@@ -39,7 +50,10 @@ export default function Schedule() {
             <div key={p} className="flex items-center justify-between rounded-lg border border-slate-200 px-4 py-3">
               <PlatformTag platform={p} full />
               {accounts[p] ? (
-                <StatusChip status="Connected" />
+                <span className="flex items-center gap-2">
+                  {accountNames[p] && <span className="text-xs text-slate-500">@{accountNames[p]}</span>}
+                  <StatusChip status="Connected" />
+                </span>
               ) : (
                 <Button
                   size="sm"
@@ -48,8 +62,11 @@ export default function Schedule() {
                   onClick={async () => {
                     setConnecting(p);
                     try {
+                      if (p === 'Instagram') return await connectInstagram(); // leaves the page for Instagram's login
                       await connect(p);
                       notify(`${p} connected`);
+                    } catch {
+                      // the store already shows the error in the page banner
                     } finally {
                       setConnecting(null);
                     }

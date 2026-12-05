@@ -81,7 +81,7 @@ export default function AIReview({ kind }: { kind: 'strategy' | 'recommendation'
   };
   const pending = job?.status === 'queued' || job?.status === 'running';
   return <>
-    <PageHeader title={kind === 'strategy' ? 'Document-grounded strategy ideas' : 'Document-grounded recommendations'} subtitle="Generated locally from your documents and saved context. Check citations and assumptions before acting." />
+    <PageHeader title={kind === 'strategy' ? 'Document-grounded strategy ideas' : 'Document-grounded recommendations'} subtitle="Generated from your documents and saved context. Check citations and assumptions before acting." />
     <div className="mb-5 flex flex-wrap items-center gap-4">
       <Button variant="primary" disabled={busy || pending} onClick={() => void generate()}>{job ? 'Generate again' : 'Generate ideas'}</Button>
       <Link className="text-sm text-brand-700" to="/knowledge">Manage documents</Link>

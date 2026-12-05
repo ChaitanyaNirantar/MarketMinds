@@ -69,7 +69,7 @@ Django admin: http://127.0.0.1:8000/admin/ (create a superuser with `python mana
 
 Approving a post, connecting Facebook, retrying a failed publish, saving results, editing the business profile, and accepting a recommendation all persist in SQLite. Restarting the servers keeps your changes until you run `python manage.py seed_demo` again, which resets the demo account.
 
-PDF/TXT indexing, semantic retrieval, strategy ideas, and performance recommendations now use local Ollama with cited evidence. See [README_AI.md](README_AI.md) for model installation, the required background worker, evaluation, and limitations. Social connect/publishing and post generation remain simulated or unimplemented; they are not live integrations.
+PDF/TXT indexing, semantic retrieval, strategy ideas, AI post drafts, and performance recommendations use local Ollama with cited evidence. See [README_AI.md](README_AI.md) for model installation, the required background worker, evaluation, and limitations. Social connect and publishing remain simulated; they are not live integrations.
 
 ## Local AI workflow
 
@@ -118,5 +118,5 @@ python backend/manage.py seed_demo
 
 ## Not in this prototype yet
 
-- OCR, DOCX/website ingestion, AI post drafting, or live social-platform OAuth and publishing
+- OCR, DOCX/website ingestion, or live social-platform OAuth and publishing
 - Production auth hardening (this is a local demo: `DEBUG=True`, SQLite, a committed dev secret)
