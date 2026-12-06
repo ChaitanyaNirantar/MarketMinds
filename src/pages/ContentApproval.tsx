@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, Copy, Download, ImagePlus, LayoutTemplate, Loader2, Pencil, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Check, Copy, Download, ImagePlus, KeyRound, LayoutTemplate, Loader2, Pencil, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { PostPreview, renderCard, tone } from '../components/PostPreview';
 import { api } from '../api';
 import { CampaignTabs } from '../components/Layout';
@@ -300,8 +300,46 @@ function Thumb({ item }: { item: ContentItem }) {
 }
 
 
+function ImageKeyForm({ onSaved }: { onSaved?: () => void }) {
+  const { saveImageKey } = useApp();
+  const [accountId, setAccountId] = useState('');
+  const [token, setToken] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <form className="mt-3 rounded-lg border border-brand-200 bg-brand-50/50 p-3" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true); setError('');
+      try { await saveImageKey(accountId.trim(), token.trim()); setToken(''); onSaved?.(); }
+      catch (err) { setError(err instanceof Error ? err.message : 'Could not save the key.'); }
+      finally { setBusy(false); }
+    }}>
+      <p className="text-sm font-medium text-slate-800">Connect your Cloudflare account to make AI photos</p>
+      <p className="mt-1 text-xs text-slate-600">
+        Photos are made on your own Cloudflare account, which has a free daily allowance. In Cloudflare, open <b>Workers AI</b> → <b>Use REST API</b>: copy the Account ID and create an API token with Workers AI permission.
+      </p>
+      <div className="mt-2 grid gap-2">
+        <label className="text-xs font-medium text-slate-700">Account ID
+          <input className="input mt-1 font-mono text-xs" value={accountId} onChange={(e) => setAccountId(e.target.value)} placeholder="32 letters and numbers" autoComplete="off" spellCheck={false} required />
+        </label>
+        <label className="text-xs font-medium text-slate-700">API token
+          <input className="input mt-1 font-mono text-xs" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Paste your API token" autoComplete="off" spellCheck={false} required />
+        </label>
+      </div>
+      <div className="mt-2 flex items-center gap-3">
+        <Button type="submit" variant="primary" size="sm" disabled={busy || !accountId.trim() || !token.trim()}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} Save key
+        </Button>
+        <span className="text-xs text-slate-500">Stored for your business only and never shown again.</span>
+      </div>
+      {error && <p role="alert" className="mt-2 text-sm text-rose-700">{error}</p>}
+    </form>
+  );
+}
+
 function ImagePanel({ item, name, photo }: { item: ContentItem; name: string; photo: string }) {
-  const { refresh } = useApp();
+  const { refresh, imageKeySet, removeImageKey } = useApp();
+  const [changingKey, setChangingKey] = useState(false);
   const [idea, setIdea] = useState(item.imageIdea ?? '');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -325,7 +363,8 @@ function ImagePanel({ item, name, photo }: { item: ContentItem; name: string; ph
       <textarea id={`idea-${item.id}`} className="input text-sm" rows={2} maxLength={300} value={idea} placeholder={`Describe one simple scene, e.g. ${photo}`}
         onChange={(e) => setIdea(e.target.value)} />
       <div className="mt-2 flex flex-wrap gap-2">
-        <Button variant="primary" disabled={!!busy || !idea.trim()} onClick={() => void run('generate', () => api(`/content/${item.id}/image/generate`, { body: { idea } }))}>
+        <Button variant="primary" disabled={!!busy || !idea.trim() || !imageKeySet} title={imageKeySet ? undefined : 'Connect your Cloudflare account below first'}
+          onClick={() => void run('generate', () => api(`/content/${item.id}/image/generate`, { body: { idea } }))}>
           {busy === 'generate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {item.imageUrl ? 'New AI photo' : 'Generate photo'}
         </Button>
         <label className={clsx('inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50', busy && 'pointer-events-none opacity-50')}>
@@ -338,6 +377,18 @@ function ImagePanel({ item, name, photo }: { item: ContentItem; name: string; ph
           {busy === 'card' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LayoutTemplate className="h-4 w-4" />} {item.imageUrl ? 'Add headline to photo' : 'Make branded card'}
         </Button>
       </div>
+      {!imageKeySet || changingKey ? (
+        <>
+          <ImageKeyForm onSaved={() => setChangingKey(false)} />
+          {changingKey && <button type="button" className="mt-1 text-xs font-medium text-slate-600 hover:underline" onClick={() => setChangingKey(false)}>Keep the current key</button>}
+        </>
+      ) : (
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <KeyRound className="h-3.5 w-3.5" /> AI photos use your Cloudflare account.
+          <button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => setChangingKey(true)}>Change key</button>
+          <button type="button" className="font-medium text-rose-700 hover:underline" onClick={() => void run('key', removeImageKey)}>Remove key</button>
+        </p>
+      )}
       {busy === 'generate' && <p className="mt-2 text-xs text-slate-500" role="status">Making your photo; this takes 5–20 seconds.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-rose-700">{error}</p>}
       {item.imageAi && <p className="mt-2 text-xs text-slate-500">AI-generated. Turn on Instagram's “AI info” label when posting, and use real photos for your actual space, products and members.</p>}

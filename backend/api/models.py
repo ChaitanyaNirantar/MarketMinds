@@ -22,6 +22,10 @@ class Business(models.Model):
     audience_radius = models.CharField(max_length=80, blank=True)
     audience_pains = models.TextField(blank=True)
     brand_voices = models.JSONField(default=list, blank=True)
+    # The owner's own Cloudflare Workers AI key for post photos. Never sent back to the browser.
+    # shortcut: token stored unencrypted in local SQLite; encrypt at rest before any shared deployment.
+    cloudflare_account_id = models.CharField(max_length=64, blank=True)
+    cloudflare_api_token = models.CharField(max_length=200, blank=True)
 
     def __str__(self):
         return self.name or self.user.username

@@ -73,6 +73,7 @@ export interface Workspace {
   content: ContentItem[];
   accounts: Record<Platform, boolean>;
   accountNames?: Partial<Record<Platform, string>>;
+  imageKeySet?: boolean;
   posts: ScheduledPost[];
   results: ChannelResult[];
   websiteOutcomes: { visits: number; leads: number; source: string } | null;
@@ -121,6 +122,10 @@ interface AppState {
   connect: (p: Platform) => Promise<void>;
   accountNames: Partial<Record<Platform, string>>;
   connectInstagram: () => Promise<void>;
+  /** Whether the owner saved their own Cloudflare key for AI photos (the token itself never comes back). */
+  imageKeySet: boolean;
+  saveImageKey: (accountId: string, apiToken: string) => Promise<void>;
+  removeImageKey: () => Promise<void>;
 
   posts: ScheduledPost[];
   retryPost: (id: string) => Promise<void>;
@@ -153,6 +158,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [content, setContent] = useState<ContentItem[]>([]);
   const [accounts, setAccounts] = useState<Record<Platform, boolean>>(emptyAccounts);
   const [accountNames, setAccountNames] = useState<Partial<Record<Platform, string>>>({});
+  const [imageKeySet, setImageKeySet] = useState(false);
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
   const [results, setResultsState] = useState<ChannelResult[]>([]);
   const [business, setBusiness] = useState<BusinessProfile>(emptyBusiness);
@@ -186,6 +192,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setContent(ws.content);
     setAccounts({ ...emptyAccounts, ...ws.accounts });
     setAccountNames(ws.accountNames ?? {});
+    setImageKeySet(!!ws.imageKeySet);
     setPosts(ws.posts);
     setResultsState(ws.results);
     setWebsiteOutcomes(ws.websiteOutcomes);
@@ -318,6 +325,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         await run(() => api(`/accounts/${p}/connect`, { method: 'POST', body: {} }));
       },
       accountNames,
+      imageKeySet,
+      saveImageKey: async (account_id, api_token) => {
+        await run(() => api('/business/image-key', { method: 'PUT', body: { account_id, api_token } }));
+      },
+      removeImageKey: async () => {
+        await run(() => api('/business/image-key', { method: 'DELETE' }));
+      },
       connectInstagram: async () => {
         try {
           const { url } = await api<{ url: string }>('/instagram/connect', { method: 'POST', body: {} });
@@ -375,6 +389,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       content,
       accounts,
       accountNames,
+      imageKeySet,
       posts,
       results,
       toasts,

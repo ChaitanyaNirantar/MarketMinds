@@ -15,6 +15,7 @@ urlpatterns = [
     path("seed", views.seed),
     path("workspace", views.workspace),
     path("business", views.save_business),
+    path("business/image-key", views.image_key),
     path("sources", rag_views.upload),
     path("sources/<str:source_id>", rag_views.delete_source),
     path("sources/<str:source_id>/retry", rag_views.retry_source),

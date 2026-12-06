@@ -1,4 +1,5 @@
 import os
+import re
 import time
 from datetime import date, timedelta
 
@@ -393,11 +394,30 @@ def generate_post_image(request, content_id):
         item.save(update_fields=["image_idea"])
     # shortcut: waits on the image AI inside the request (~5-20 s); move to the AI worker queue if it ever runs on a shared server.
     try:
-        data, ext = post_images.generate(post_images.prompt_for(item, item.campaign.business))
+        data, ext = post_images.generate(post_images.prompt_for(item, item.campaign.business), item.campaign.business)
     except post_images.ImageError as exc:
         return Response({"detail": str(exc)}, status=502)
     save_image(item, data, ext, True)
     return ok_workspace(item.campaign.business)
+
+
+@api_view(["PUT", "DELETE"])
+@permission_classes([IsAuthenticated])
+def image_key(request):
+    """Save (PUT) or remove (DELETE) the owner's Cloudflare key. The token is write-only: responses only say whether one is set."""
+    b = business_of(request)
+    if request.method == "DELETE":
+        b.cloudflare_account_id = b.cloudflare_api_token = ""
+    else:
+        account = str(request.data.get("account_id", "")).strip()
+        token = str(request.data.get("api_token", "")).strip()
+        if not re.fullmatch(r"[0-9a-f]{32}", account):
+            return Response({"detail": "The account ID is 32 letters and numbers (0-9, a-f). Copy it from Cloudflare > Workers AI > Use REST API."}, status=400)
+        if not re.fullmatch(r"[A-Za-z0-9_\-]{20,200}", token):
+            return Response({"detail": "That doesn't look like a Cloudflare API token. Create one with Workers AI permission and paste it in full."}, status=400)
+        b.cloudflare_account_id, b.cloudflare_api_token = account, token
+    b.save(update_fields=["cloudflare_account_id", "cloudflare_api_token"])
+    return ok_workspace(b)
 
 
 @api_view(["GET"])

@@ -66,15 +66,16 @@ def multipart(fields: dict) -> tuple[bytes, str]:
     return body, f"multipart/form-data; boundary={boundary}"
 
 
-def generate(prompt: str) -> tuple[bytes, str]:
-    """Ask Cloudflare Workers AI (FLUX.2, form fields) for one 1024x1280 (4:5) image. The industry and image idea go to Cloudflare."""
-    if not (settings.CLOUDFLARE_ACCOUNT_ID and settings.CLOUDFLARE_API_TOKEN):
-        raise ImageError("AI images are not set up yet. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to marketminds.env and restart.")
+def generate(prompt: str, business) -> tuple[bytes, str]:
+    """Ask Cloudflare Workers AI (FLUX.2, form fields) for one 1024x1280 (4:5) image with the owner's own key.
+    The industry and image idea go to Cloudflare."""
+    if not (business.cloudflare_account_id and business.cloudflare_api_token):
+        raise ImageError("Add your Cloudflare account ID and API token to make AI photos.")
     body, content_type = multipart({"prompt": prompt, "width": 1024, "height": 1280})
     req = urllib.request.Request(
-        CLOUDFLARE_URL.format(account=settings.CLOUDFLARE_ACCOUNT_ID, model=settings.CLOUDFLARE_IMAGE_MODEL),
+        CLOUDFLARE_URL.format(account=business.cloudflare_account_id, model=settings.CLOUDFLARE_IMAGE_MODEL),
         data=body, method="POST",
-        headers={"Content-Type": content_type, "Authorization": f"Bearer {settings.CLOUDFLARE_API_TOKEN}", "User-Agent": "MarketMinds/0.1"},
+        headers={"Content-Type": content_type, "Authorization": f"Bearer {business.cloudflare_api_token}", "User-Agent": "MarketMinds/0.1"},
     )
     try:
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=90) as res:
@@ -82,9 +83,9 @@ def generate(prompt: str) -> tuple[bytes, str]:
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode(errors="replace")[:2000].lower()
         if exc.code in (401, 403):
-            raise ImageError("Cloudflare rejected the API token. Check CLOUDFLARE_API_TOKEN (it needs Workers AI permission) and CLOUDFLARE_ACCOUNT_ID.") from exc
+            raise ImageError("Cloudflare rejected your API token. Check that it has Workers AI permission and belongs to this account ID, then save it again.") from exc
         if exc.code == 429 or "allocation" in detail or "neurons" in detail:
-            raise ImageError("Today's free Cloudflare image allowance is used up. It resets daily; try again tomorrow.") from exc
+            raise ImageError("Today's free Cloudflare image allowance on your account is used up. It resets daily; try again tomorrow.") from exc
         if "nsfw" in detail or "flagged" in detail:
             raise ImageError("Cloudflare declined this image idea. Reword the image idea and try again.") from exc
         raise ImageError(f"Cloudflare could not make the image ({exc.code}). Try again.") from exc

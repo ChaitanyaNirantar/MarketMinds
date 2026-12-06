@@ -161,6 +161,7 @@ def workspace_json(business: Business):
         "content": content,
         "accounts": accounts,
         "accountNames": account_names,
+        "imageKeySet": bool(business.cloudflare_account_id and business.cloudflare_api_token),
         "posts": [
             {
                 "id": p.public_id,

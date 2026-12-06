@@ -17,13 +17,15 @@ from api.models import Business, Campaign, ContentItem
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 MEDIA = tempfile.mkdtemp()
+ACCOUNT = "a" * 32
+TOKEN = "test_cf_token_0123456789abcdef"
 
 
 def ai_reply():
     return {"success": True, "result": {"image": base64.b64encode(JPG).decode()}}
 
 
-@override_settings(MEDIA_ROOT=MEDIA, CLOUDFLARE_ACCOUNT_ID="acct", CLOUDFLARE_API_TOKEN="cf-token")
+@override_settings(MEDIA_ROOT=MEDIA)
 class PostImageTests(TestCase):
     @classmethod
     def tearDownClass(cls):
@@ -32,7 +34,8 @@ class PostImageTests(TestCase):
 
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="owner", password="testing-password")
-        business = Business.objects.create(user=self.user, name="Harbor Yoga", industry="yoga studio", location="Urbana, IL")
+        business = Business.objects.create(user=self.user, name="Harbor Yoga", industry="yoga studio", location="Urbana, IL",
+                                           cloudflare_account_id=ACCOUNT, cloudflare_api_token=TOKEN)
         campaign = Campaign.objects.create(business=business, public_id="c1", name="Fall", is_current=True)
         self.item = ContentItem.objects.create(campaign=campaign, public_id="p1", topic="Beginner classes", format="Post",
                                                platform="Instagram", phase="AI draft", image_idea="Instructor guiding a beginner")
@@ -65,8 +68,8 @@ class PostImageTests(TestCase):
         self.assertEqual(r.status_code, 200)
         sent = opened.call_args[0][0]
         self.assertIn(b"Sunrise class by the window", sent.data)
-        self.assertEqual(sent.get_header("Authorization"), "Bearer cf-token")
-        self.assertIn("/accounts/acct/ai/run/@cf/black-forest-labs/flux-2-klein-9b", sent.full_url)
+        self.assertEqual(sent.get_header("Authorization"), f"Bearer {TOKEN}")  # the owner's own key
+        self.assertIn(f"/accounts/{ACCOUNT}/ai/run/@cf/black-forest-labs/flux-2-klein-9b", sent.full_url)
         self.assertTrue(sent.get_header("Content-type").startswith("multipart/form-data; boundary="))
         self.assertIn(b'name="width"\r\n\r\n1024', sent.data)
         self.assertIn(b'name="height"\r\n\r\n1280', sent.data)
@@ -81,11 +84,26 @@ class PostImageTests(TestCase):
         self.item.refresh_from_db()
         self.assertFalse(self.item.image_ai)
 
-    @override_settings(CLOUDFLARE_API_TOKEN="")
-    def test_generate_without_key_explains_setup(self):
-        r = self.api.post("/api/content/p1/image/generate", {}, format="json")
+    def test_generate_without_key_asks_for_it(self):
+        self.assertEqual(self.api.delete("/api/business/image-key").json()["imageKeySet"], False)
+        with patch("api.post_images.urllib.request.OpenerDirector.open") as opened:
+            r = self.api.post("/api/content/p1/image/generate", {}, format="json")
         self.assertEqual(r.status_code, 502)
-        self.assertIn("CLOUDFLARE_API_TOKEN", r.json()["detail"])
+        self.assertIn("Add your Cloudflare account ID and API token", r.json()["detail"])
+        opened.assert_not_called()
+
+    def test_key_is_checked_saved_and_never_sent_back(self):
+        put = lambda **body: self.api.put("/api/business/image-key", body, format="json")
+        self.assertEqual(put(account_id="not-an-id", api_token=TOKEN).status_code, 400)
+        self.assertEqual(put(account_id=ACCOUNT, api_token="has spaces in it, not a token").status_code, 400)
+        r = put(account_id="b" * 32, api_token="new_" + TOKEN)
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["imageKeySet"])
+        self.assertNotIn(TOKEN, r.content.decode())  # write-only: never in any response
+        self.assertNotIn(TOKEN, self.api.get("/api/workspace").content.decode())
+        self.item.campaign.business.refresh_from_db()
+        self.assertEqual(self.item.campaign.business.cloudflare_api_token, "new_" + TOKEN)
+        self.assertEqual(APIClient().put("/api/business/image-key", {}, format="json").status_code, 401)
 
     def test_other_owner_cannot_touch_the_post(self):
         other = APIClient()
