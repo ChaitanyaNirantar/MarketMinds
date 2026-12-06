@@ -24,8 +24,8 @@ export interface BusinessProfile {
 }
 
 export const defaultGoal: GoalDraft = {
-  text: 'I want to generate 100 new memberships in the next 30 days.',
-  outcome: 'Memberships',
+  text: 'I want 100 new customers in the next 30 days.',
+  outcome: 'New customers',
   target: 100,
   deadline: '2026-11-25',
   budget: 0,
@@ -33,8 +33,8 @@ export const defaultGoal: GoalDraft = {
 };
 
 export const nextCampaignGoal: GoalDraft = {
-  text: 'Get 40 repeat members and 20 referrals by Dec 20 with a retention-and-referral campaign.',
-  outcome: 'Repeat members',
+  text: 'Get 40 repeat customers and 20 referrals by Dec 20 with a retention-and-referral campaign.',
+  outcome: 'Repeat customers',
   target: 40,
   deadline: '2026-12-20',
   budget: 0,

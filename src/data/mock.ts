@@ -15,6 +15,7 @@ export const industries = [
   'Restaurant / café',
   'Retail shop',
   'Salon / spa',
+  'Barbershop',
   'Professional services',
   'Other',
 ];
@@ -90,11 +91,43 @@ export const retrievalCorpus: Passage[] = [
   },
 ];
 
-export const goalExamples = [
-  'Get 50 class bookings this month',
-  'Promote our new beginner program',
-  'Grow our email list by 200',
-];
+export interface GoalWords {
+  /** Outcome label and the words that pick it from a typed goal; checked in order, first match wins. */
+  outcomes: [string, RegExp][];
+  examples: string[];
+  placeholder: string;
+  photo: string;
+}
+
+const email: [string, RegExp] = ['Email subscribers', /email|list|newsletter|subscriber/];
+const awareness: [string, RegExp] = ['Awareness', /promote|awareness|launch|announce/];
+const people = (who: string, word: RegExp, extra: [string, RegExp][], examples: string[], photo: string): GoalWords => ({
+  outcomes: [...extra, [`Repeat ${who}`, /repeat|regular|come back|return|retain|rebook/], email, awareness, [`New ${who}`, word]],
+  examples,
+  placeholder: `e.g. I want 100 new ${who} in the next 30 days.`,
+  photo,
+});
+
+const clients = (photo: string) =>
+  people('clients', /client|customer|new/, [['Appointments', /book|appointment/], ['Walk-ins', /walk/]],
+    ['Book 60 appointments this month', 'Get 25 new clients in 30 days', 'Bring back 40 regulars before the holidays'], photo);
+
+/** Goal vocabulary per industry, so a gym talks about members and a barbershop about clients. */
+export const goalWords: Record<string, GoalWords> = {
+  'Fitness studio': people('members', /member|join|new/, [['Class bookings', /book|class/], ['Trial signups', /trial|sign ?up/]],
+    ['Get 50 class bookings this month', 'Bring in 30 new members in 30 days', 'Grow our email list by 200'], 'a coach helping a member with a squat'),
+  'Restaurant / café': people('guests', /guest|customer|diner|new/, [['Reservations', /book|reserv|table/], ['Orders', /order|takeout|delivery|catering/]],
+    ['Get 80 reservations this month', 'Grow takeout orders by 100', 'Grow our email list by 200'], 'a fresh plate of pasta on a wooden table'),
+  'Retail shop': people('customers', /customer|shopper|new/, [['Sales', /sale|sell|order|revenue/], ['Store visits', /visit|foot traffic|walk/]],
+    ['Make 200 sales this month', 'Get 40 new customers in 30 days', 'Grow our email list by 200'], 'a new arrival neatly displayed on a shelf'),
+  'Salon / spa': clients("a stylist blow-drying a client's hair"),
+  Barbershop: clients('a barber finishing a fade on a smiling customer'),
+  'Professional services': people('clients', /client|customer|new/, [['Consultations', /consult|call|meeting|book|appointment/], ['Leads', /lead|inquir|enquir/]],
+    ['Book 20 consultations this month', 'Get 30 new leads in 30 days', 'Grow our email list by 200'], 'an advisor talking with a client at a desk'),
+  Other: people('customers', /customer|client|member|guest|new/, [['Bookings / appointments', /book|appointment/], ['Sales', /sale|sell|order|revenue/]],
+    ['Get 50 bookings this month', 'Bring in 30 new customers in 30 days', 'Grow our email list by 200'], 'a staff member helping a customer'),
+};
+export const wordsFor = (industry: string) => goalWords[industry] ?? goalWords.Other;
 
 export const previousGoals = [
   { goal: '50 trial signups (Sept)', result: '58 / 50', status: 'Completed' as const },

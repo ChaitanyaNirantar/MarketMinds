@@ -285,8 +285,8 @@ def accept_recommendation(request):
     goal = Goal.objects.create(
         business=b,
         public_id=f"g{int(time.time())}",
-        text=text or "Get 40 repeat members and 20 referrals by Dec 20.",
-        outcome="Repeat members",
+        text=text or "Get 40 repeat customers and 20 referrals by Dec 20.",
+        outcome="Repeat customers",
         target=40,
         deadline=date(2026, 12, 20),
         channels=["Facebook", "Instagram", "LinkedIn"],

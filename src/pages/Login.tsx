@@ -115,7 +115,7 @@ export default function Login() {
           <form className="mt-6 space-y-4" onSubmit={submit} noValidate>
             {tab === 'signup' && (
               <Field label="Business name" error={touched.name ? errors.name : ''}>
-                <input className="input" value={name} placeholder="Iron Peak Fitness" onChange={(e) => setName(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, name: true }))} />
+                <input className="input" value={name} placeholder="e.g. Northside Barber Co." onChange={(e) => setName(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, name: true }))} />
               </Field>
             )}
             <Field label="Email" error={touched.email ? errors.email : ''}>

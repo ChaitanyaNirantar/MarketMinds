@@ -22,7 +22,7 @@ def goal_json(g: Goal | None):
         return {
             "id": None,
             "text": "",
-            "outcome": "Memberships",
+            "outcome": "New customers",
             "target": 0,
             "deadline": "2026-11-25",
             "budget": 0,

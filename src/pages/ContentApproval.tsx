@@ -6,7 +6,7 @@ import { PostPreview, renderCard, tone } from '../components/PostPreview';
 import { api } from '../api';
 import { CampaignTabs } from '../components/Layout';
 import { Button, Card, PageHeader, PlatformTag, Select, SourceTag, StatusChip } from '../components/ui';
-import { PLATFORMS, type ContentItem, type Platform } from '../data/mock';
+import { PLATFORMS, wordsFor, type ContentItem, type Platform } from '../data/mock';
 import { useApp } from '../store/AppStore';
 
 type Tab = 'All' | 'Awaiting' | 'Approved' | 'Rejected';
@@ -165,7 +165,7 @@ export default function ContentApproval() {
                 <span className="font-medium text-slate-800">Call to action:</span> {active.cta}
               </div>
               {active.hashtags?.length ? <p className="mt-2 text-sm text-brand-700">{active.hashtags.join(' ')}</p> : null}
-              <ImagePanel key={active.id} item={active} name={business.name || 'Your business'} />
+              <ImagePanel key={active.id} item={active} name={business.name || 'Your business'} photo={wordsFor(business.industry).photo} />
 
               <div className={clsx('mt-4 rounded-lg border p-3', unsupported ? 'border-dashed border-rose-300 bg-rose-50/60' : 'border-emerald-200 bg-emerald-50/50')}>
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -272,7 +272,7 @@ function Thumb({ item }: { item: ContentItem }) {
 }
 
 
-function ImagePanel({ item, name }: { item: ContentItem; name: string }) {
+function ImagePanel({ item, name, photo }: { item: ContentItem; name: string; photo: string }) {
   const { refresh } = useApp();
   const [idea, setIdea] = useState(item.imageIdea ?? '');
   const [busy, setBusy] = useState('');
@@ -294,7 +294,7 @@ function ImagePanel({ item, name }: { item: ContentItem; name: string }) {
   return (
     <div className="mt-4 rounded-lg border border-slate-200 p-3">
       <label className="label" htmlFor={`idea-${item.id}`}>Post image</label>
-      <textarea id={`idea-${item.id}`} className="input text-sm" rows={2} maxLength={300} value={idea} placeholder="Describe the photo, e.g. a coach helping a beginner with a deadlift"
+      <textarea id={`idea-${item.id}`} className="input text-sm" rows={2} maxLength={300} value={idea} placeholder={`Describe one simple scene, e.g. ${photo}`}
         onChange={(e) => setIdea(e.target.value)} />
       <div className="mt-2 flex flex-wrap gap-2">
         <Button variant="primary" disabled={!!busy || !idea.trim()} onClick={() => void run('generate', () => api(`/content/${item.id}/image/generate`, { body: { idea } }))}>

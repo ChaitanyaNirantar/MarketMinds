@@ -162,7 +162,7 @@ Write captions people stop scrolling for:
 - topic is the 3-7 word headline that will be printed on the post image, so make it punchy.
 Public copy (caption, call_to_action, hashtags) must not contain any number, price, date, discount, link or offer that is not written in DOCUMENT_EVIDENCE or the business profile. If you do not know a price or link, leave it out.
 Never promise results, health outcomes, weight loss, cures or guarantees, and never use superlatives like best in town or #1.
-Each post needs 1-3 supporting_facts with an exact short quote from a supplied passage and its S-number. image_idea describes a photo the owner could take; never claim an image exists.
+Each post needs 1-3 supporting_facts with an exact short quote from a supplied passage and its S-number. image_idea describes a photo the owner could take; never claim an image exists. Make it one simple scene that can be photographed in one shot: at most two people, a single moment, and nothing that must be readable (no signs, menus, prices, screens, IDs, cards, logos or written text).
 If evidence lacks the services, audience or offer needed for a post, return status needs_information, posts [], and specific missing_information questions."""
 
 
