@@ -85,6 +85,24 @@ REST_FRAMEWORK = {
 
 # Local inference and private uploads. Never serve this directory as public MEDIA_URL.
 import os
+
+
+def _load_env_file(path):
+    """Read KEY=VALUE lines from marketminds.env so Windows users need not export each one.
+    Variables already set in the shell win."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_env_file(BASE_DIR.parent / "marketminds.env")
 MEDIA_ROOT = Path(os.environ.get("MARKETMINDS_MEDIA_ROOT", BASE_DIR / "private_uploads"))
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_EMBED_MODEL = os.environ.get("OLLAMA_EMBED_MODEL", "embeddinggemma")
@@ -101,6 +119,11 @@ INSTAGRAM_APP_ID = os.environ.get("INSTAGRAM_APP_ID", "")
 INSTAGRAM_APP_SECRET = os.environ.get("INSTAGRAM_APP_SECRET", "")
 # Address owners open the app at. Meta requires https, so use a tunnel (e.g. ngrok) URL in development.
 PUBLIC_APP_URL = os.environ.get("PUBLIC_APP_URL", "http://localhost:5173")
+# Encrypts Instagram access tokens in the database. Required when DEBUG is off. Generate one with:
+#   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+TOKEN_ENCRYPTION_KEY = os.environ.get("TOKEN_ENCRYPTION_KEY", "")
+# A scheduled post more than this many minutes overdue is marked failed instead of being posted late.
+PUBLISH_MAX_LATENESS_MINUTES = int(os.environ.get("PUBLISH_MAX_LATENESS_MINUTES", "360"))
 # Post photos: Cloudflare Workers AI. Each owner enters their own account ID and API token in the app
 # (stored on their Business); the image idea and business industry go to Cloudflare.
 # FLUX.2 [klein] 9B won a side-by-side test (most phone-like, correct poses, native 4:5, ~10 s).

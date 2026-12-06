@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, getToken, setToken } from '../api';
 import type { AIJob } from '../rag';
-import type { ChannelResult, ContentItem, ContentStatus, Passage, Platform, Product, ScheduledPost, Source } from '../data/mock';
+import type { ChannelResult, ContentItem, ContentStatus, InstagramStatus, Passage, Platform, Product, ScheduledPost, Source } from '../data/mock';
 
 export interface GoalDraft {
   id?: string | null;
@@ -73,6 +73,7 @@ export interface Workspace {
   content: ContentItem[];
   accounts: Record<Platform, boolean>;
   accountNames?: Partial<Record<Platform, string>>;
+  instagram?: InstagramStatus;
   imageKeySet?: boolean;
   posts: ScheduledPost[];
   results: ChannelResult[];
@@ -122,19 +123,26 @@ interface AppState {
   connect: (p: Platform) => Promise<void>;
   accountNames: Partial<Record<Platform, string>>;
   connectInstagram: () => Promise<void>;
+  instagram: InstagramStatus;
+  disconnectInstagram: () => Promise<void>;
   /** Whether the owner saved their own Cloudflare key for AI photos (the token itself never comes back). */
   imageKeySet: boolean;
   saveImageKey: (accountId: string, apiToken: string) => Promise<void>;
   removeImageKey: () => Promise<void>;
 
   posts: ScheduledPost[];
-  retryPost: (id: string) => Promise<void>;
+  /** Retry a failed post. On a live Instagram account this publishes it now; returns Instagram's error, if any. */
+  retryPost: (id: string) => Promise<string | null>;
+  /** Publish a scheduled Instagram post right away. Returns Instagram's error, or null on success. */
+  publishNow: (id: string) => Promise<string | null>;
   movePost: (id: string, on: string) => Promise<void>;
   scheduleApproved: () => Promise<number>;
 
   results: ChannelResult[];
   setResults: (r: ChannelResult[], extra?: { visits: number; leads: number; websiteSource: string }) => Promise<void>;
   loadSampleResults: () => Promise<ChannelResult[]>;
+  /** Pull fresh numbers from Instagram into Results. Returns a short summary. */
+  syncResults: () => Promise<string>;
 
   acceptRecommendation: (text: string) => Promise<void>;
 
@@ -145,6 +153,8 @@ interface AppState {
 const Ctx = createContext<AppState | null>(null);
 
 const emptyAccounts: Record<Platform, boolean> = { LinkedIn: false, Instagram: false, Facebook: false };
+const noInstagram: InstagramStatus = { live: false, expired: false, error: null, expiresAt: null, lastSyncedAt: null };
+type Published = Workspace & { published?: boolean; error?: string | null };
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [campaign, setCampaign] = useState<Workspace['campaign']>(null);
@@ -158,6 +168,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [content, setContent] = useState<ContentItem[]>([]);
   const [accounts, setAccounts] = useState<Record<Platform, boolean>>(emptyAccounts);
   const [accountNames, setAccountNames] = useState<Partial<Record<Platform, string>>>({});
+  const [instagram, setInstagram] = useState<InstagramStatus>(noInstagram);
   const [imageKeySet, setImageKeySet] = useState(false);
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
   const [results, setResultsState] = useState<ChannelResult[]>([]);
@@ -192,6 +203,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setContent(ws.content);
     setAccounts({ ...emptyAccounts, ...ws.accounts });
     setAccountNames(ws.accountNames ?? {});
+    setInstagram(ws.instagram ?? noInstagram);
     setImageKeySet(!!ws.imageKeySet);
     setPosts(ws.posts);
     setResultsState(ws.results);
@@ -341,9 +353,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           throw err;
         }
       },
+      instagram,
+      disconnectInstagram: async () => {
+        await run(() => api('/instagram/disconnect', { method: 'POST', body: {} }));
+      },
       posts,
       retryPost: async (id) => {
-        await run(() => api(`/posts/${id}/retry`, { method: 'POST', body: {} }));
+        const ws = (await run(() => api<Published>(`/posts/${id}/retry`, { method: 'POST', body: {} }))) as Published | void;
+        return ws?.error ?? null;
+      },
+      publishNow: async (id) => {
+        const ws = (await run(() => api<Published>(`/posts/${id}/publish-now`, { method: 'POST', body: {} }))) as Published | void;
+        return ws?.error ?? null;
       },
       movePost: async (id, on) => {
         await run(() => api(`/posts/${id}/move`, { method: 'POST', body: { on } }));
@@ -364,6 +385,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         );
       },
       loadSampleResults: () => api<ChannelResult[]>('/results/sample'),
+      syncResults: async () => {
+        const ws = (await run(() => api<Workspace & { sync: string }>('/results/sync', { method: 'POST', body: {} }))) as
+          | (Workspace & { sync: string })
+          | void;
+        return ws?.sync ?? '';
+      },
       acceptRecommendation: async (text) => {
         await run(() => api('/recommendation/accept', { body: { text } }));
       },
@@ -389,6 +416,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       content,
       accounts,
       accountNames,
+      instagram,
       imageKeySet,
       posts,
       results,

@@ -166,12 +166,44 @@ class SocialAccount(models.Model):
     # Filled only by a real OAuth connect (Instagram today). Never sent to the browser.
     external_id = models.CharField(max_length=64, blank=True)
     username = models.CharField(max_length=100, blank=True)
-    # shortcut: token stored unencrypted in local SQLite; encrypt at rest before any shared deployment.
-    access_token = models.TextField(blank=True)
+    # Encrypted with api.crypto; read and write it through the access_token property.
+    access_token_enc = models.TextField(blank=True)
     token_expires_at = models.DateTimeField(null=True, blank=True)
+    token_refreshed_at = models.DateTimeField(null=True, blank=True)
+    # "" = fine, "expired" = Instagram rejected the token and the owner must reconnect.
+    status = models.CharField(max_length=20, blank=True)
+    last_error = models.TextField(blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ("business", "platform")
+
+    @property
+    def access_token(self) -> str:
+        from .crypto import decrypt
+
+        return decrypt(self.access_token_enc)
+
+    @access_token.setter
+    def access_token(self, value: str):
+        from .crypto import encrypt
+
+        self.access_token_enc = encrypt(value)
+
+    @property
+    def is_live(self) -> bool:
+        """A real, usable connection (not a demo toggle)."""
+        return bool(self.connected and self.external_id and self.access_token_enc)
+
+    def disconnect(self):
+        self.connected = False
+        self.external_id = ""
+        self.username = ""
+        self.access_token_enc = ""
+        self.token_expires_at = None
+        self.token_refreshed_at = None
+        self.status = ""
+        self.last_error = ""
 
 
 class ScheduledPost(models.Model):
@@ -183,6 +215,13 @@ class ScheduledPost(models.Model):
     time = models.CharField(max_length=20, default="9:00 AM")
     status = models.CharField(max_length=20, default="Scheduled")
     error = models.TextField(blank=True)
+    content = models.ForeignKey(ContentItem, on_delete=models.SET_NULL, null=True, blank=True, related_name="scheduled_posts")
+    # Filled in once Instagram accepts the post.
+    external_id = models.CharField(max_length=100, blank=True)
+    permalink = models.URLField(max_length=500, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.IntegerField(default=0)
+    last_attempt_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ("business", "public_id")
@@ -263,3 +302,20 @@ class AIJob(models.Model):
             models.UniqueConstraint(fields=["source"], condition=models.Q(status__in=["queued", "running"], kind="index"), name="one_active_index_job"),
             models.UniqueConstraint(fields=["business"], condition=models.Q(status__in=["queued", "running"], kind__in=["strategy", "recommendation"]), name="one_active_generation"),
         ]
+
+
+class PostMetric(models.Model):
+    """One snapshot of a published post's numbers, as Instagram reported them."""
+
+    post = models.ForeignKey(ScheduledPost, on_delete=models.CASCADE, related_name="metrics")
+    captured_at = models.DateTimeField(auto_now_add=True)
+    views = models.IntegerField(default=0)
+    reach = models.IntegerField(default=0)
+    likes = models.IntegerField(default=0)
+    comments = models.IntegerField(default=0)
+    shares = models.IntegerField(default=0)
+    saves = models.IntegerField(default=0)
+    raw = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-captured_at", "-id"]

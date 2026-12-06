@@ -192,7 +192,7 @@ def seed_demo(reset=True):
 
     today = timezone.localdate()
     on = lambda days: today + timedelta(days=days)  # demo posts stay around "now", whenever the demo is seeded
-    ScheduledPost.objects.bulk_create([
+    posts = ScheduledPost.objects.bulk_create([
         ScheduledPost(business=business, public_id="sp1", title="Meet your coaches", platform="Instagram", scheduled_on=on(1), time="9:00 AM", status="Scheduled"),
         ScheduledPost(business=business, public_id="sp2", title="Why coached training works", platform="LinkedIn", scheduled_on=on(2), time="9:00 AM", status="Scheduled"),
         ScheduledPost(business=business, public_id="sp3", title="Lifting for runners", platform="Facebook", scheduled_on=on(3), time="9:00 AM", status="Scheduled"),
@@ -201,6 +201,10 @@ def seed_demo(reset=True):
                       error="Token expired. Reconnect Facebook, then retry."),
         ScheduledPost(business=business, public_id="sp6", title="Member story: Dana", platform="Instagram", scheduled_on=on(5), time="9:00 AM", status="Scheduled"),
     ])
+    by_topic = {c.topic: c for c in campaign.content.all()}
+    for post in posts:
+        post.content = by_topic.get(post.title)
+    ScheduledPost.objects.bulk_update(posts, ["content"])
 
     ChannelResult.objects.bulk_create([
         ChannelResult(campaign=campaign, channel="Instagram", impressions=11400, clicks=310, leads=41, members=22, source="Imported"),

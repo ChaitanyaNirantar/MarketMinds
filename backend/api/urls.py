@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, rag_views
+from . import publishing_views, rag_views, views
 
 urlpatterns = [
     path("campaigns/<str:campaign_id>/plan", rag_views.campaign_plan),
@@ -31,12 +31,17 @@ urlpatterns = [
     path("media/<str:token>", views.post_media),
     path("instagram/connect", views.instagram_connect),
     path("instagram/callback", views.instagram_callback),
+    path("instagram/disconnect", publishing_views.instagram_disconnect),
+    path("meta/deauthorize", publishing_views.meta_deauthorize),
+    path("meta/data-deletion", publishing_views.meta_data_deletion),
     path("accounts/<str:platform>/connect", views.connect_account),
     path("posts/<str:post_id>/retry", views.retry_post),
+    path("posts/<str:post_id>/publish-now", publishing_views.publish_now),
     path("posts/<str:post_id>/move", views.move_post),
     path("schedule/approved", views.schedule_approved),
     path("results/sample", views.sample_results),
     path("results", views.save_results),
+    path("results/sync", publishing_views.sync_results),
     path("recommendation/accept", views.accept_recommendation),
     path("recommendation/dismiss", views.dismiss_recommendation),
 ]

@@ -25,7 +25,7 @@ from django.core import signing
 from django.core.files.base import ContentFile
 from django.utils import timezone
 from django.utils.text import slugify
-from django.http import FileResponse, Http404, HttpResponseRedirect
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirect
 
 from . import instagram, post_images
 from .payload import SAMPLE_RESULTS, current_campaign, source_json, workspace_json
@@ -190,6 +190,15 @@ def retry_post(request, post_id):
     account = SocialAccount.objects.filter(business=b, platform=post.platform).first()
     if account and not account.connected:
         return Response({"detail": f"Reconnect {post.platform} first."}, status=400)
+    if post.platform == "Instagram" and account and account.is_live:
+        # A real Instagram post: retrying means publishing it now, not waiting for a slot that has passed.
+        from .publishing import publish_post
+
+        publish_post(post)
+        payload = workspace_json(b)
+        payload["published"] = post.status == "Published"
+        payload["error"] = post.error or None
+        return Response(payload)
     post.status = "Scheduled"
     post.error = ""
     post.save()
@@ -238,6 +247,7 @@ def schedule_approved(request):
             public_id=f"sp-{c.public_id}",
             title=c.topic,
             platform="Instagram" if c.platform == "All" else c.platform,
+            content=c,
             scheduled_on=on,
             time="12:00 PM" if i % 2 else "5:30 PM",
             status="Scheduled",
@@ -346,7 +356,11 @@ def instagram_callback(request):
         fields = instagram.exchange_code(request.GET["code"])
     except instagram.InstagramError as exc:
         return HttpResponseRedirect(back + urlencode({"instagram_error": str(exc)}))
-    SocialAccount.objects.update_or_create(business=business, platform="Instagram", defaults={"connected": True, **fields})
+    token = fields.pop("access_token")  # stored encrypted through the model's access_token property
+    account, _ = SocialAccount.objects.update_or_create(business=business, platform="Instagram", defaults={
+        "connected": True, "status": "", "last_error": "", "token_refreshed_at": None, **fields})
+    account.access_token = token
+    account.save(update_fields=["access_token_enc"])
     return HttpResponseRedirect(back + urlencode({"instagram": "connected"}))
 
 
@@ -422,7 +436,7 @@ def image_key(request):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])  # <img> tags and Instagram can't send our token; the signed name is the permission.
-def post_media(_request, token):
+def post_media(request, token):
     try:
         name = post_images.name_from_token(token)
     except signing.BadSignature:
@@ -430,4 +444,14 @@ def post_media(_request, token):
     item = ContentItem.objects.filter(image=name).first()
     if not item:
         raise Http404
-    return FileResponse(item.image.open("rb"), filename=f"{slugify(item.topic) or 'post'}{os.path.splitext(name)[1]}")
+    stem = slugify(item.topic) or "post"
+    if request.GET.get("as") == "jpg":
+        # Instagram only accepts JPEG: convert PNG/WebP on the way out, keep the stored file as uploaded.
+        with item.image.open("rb") as f:
+            data = f.read()
+        if post_images.kind_of(data) != "jpg":
+            data = post_images.as_jpeg(data)
+        response = HttpResponse(data, content_type="image/jpeg")
+        response["Content-Disposition"] = f'inline; filename="{stem}.jpg"'
+        return response
+    return FileResponse(item.image.open("rb"), filename=f"{stem}{os.path.splitext(name)[1]}")

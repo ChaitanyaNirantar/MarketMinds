@@ -240,6 +240,19 @@ export interface ScheduledPost {
   date: string;
   status: ScheduleStatus;
   error?: string;
+  /** Link to the live Instagram post once published. */
+  permalink?: string | null;
+  /** The content item this post was scheduled from. */
+  contentId?: string | null;
+}
+
+/** The real Instagram connection, as the Schedule and Results pages need it. Never includes the token. */
+export interface InstagramStatus {
+  live: boolean;
+  expired: boolean;
+  error: string | null;
+  expiresAt: string | null;
+  lastSyncedAt: string | null;
 }
 
 export type ResultSource = 'Connected' | 'Imported' | 'Sample' | 'Typed';

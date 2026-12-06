@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CalendarCheck, ChevronLeft, ChevronRight, Download, Lock, Plug } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, ChevronLeft, ChevronRight, Download, ExternalLink, Lock, Plug, Send } from 'lucide-react';
 import { Button, Card, PageHeader, PlatformTag, StatusChip } from '../components/ui';
 import { PLATFORMS, type Platform } from '../data/mock';
 import { useApp } from '../store/AppStore';
@@ -12,7 +12,9 @@ const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), 
 const mondayOf = (d: Date) => addDays(d, -((d.getDay() + 6) % 7));
 
 export default function Schedule() {
-  const { accounts, accountNames, connect, connectInstagram, posts, retryPost, movePost, content, scheduleApproved, notify } = useApp();
+  const { accounts, accountNames, connect, connectInstagram, disconnectInstagram, instagram, posts, retryPost, publishNow, movePost, content, scheduleApproved, notify } =
+    useApp();
+  const [publishing, setPublishing] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [week, setWeek] = useState(() => mondayOf(new Date()));
   const today = ymd(new Date());
@@ -32,6 +34,20 @@ export default function Schedule() {
   const scheduledTitles = new Set(posts.map((p) => p.title));
   const approvedPending = content.filter((c) => c.status === 'Approved' && !scheduledTitles.has(c.topic));
   const failed = posts.filter((p) => p.status === 'Failed');
+  const needsReconnect = [...new Set(failed.filter((f) => !accounts[f.platform] || (f.platform === 'Instagram' && instagram.expired)).map((f) => f.platform))];
+
+  // Instagram posts go out for real when the account is live; other platforms are still simulated.
+  const sendNow = async (id: string, retry: boolean) => {
+    setPublishing(id);
+    try {
+      const error = await (retry ? retryPost(id) : publishNow(id));
+      notify(error ? `Not published: ${error}` : retry && !instagram.live ? 'Retry queued' : 'Posted to Instagram');
+    } catch {
+      // the store already shows the error in the page banner
+    } finally {
+      setPublishing(null);
+    }
+  };
 
   const exportCsv = () => {
     const rows = content.filter((c) => c.status === 'Approved');
@@ -58,6 +74,19 @@ export default function Schedule() {
                 <span className="flex items-center gap-2">
                   {accountNames[p] && <span className="text-xs text-slate-500">@{accountNames[p]}</span>}
                   <StatusChip status="Connected" />
+                  {p === 'Instagram' && instagram.live && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        if (!window.confirm('Disconnect Instagram? Scheduled posts will not be published until you connect again.')) return;
+                        await disconnectInstagram();
+                        notify('Instagram disconnected');
+                      }}
+                    >
+                      Disconnect
+                    </Button>
+                  )}
                 </span>
               ) : (
                 <Button
@@ -77,7 +106,7 @@ export default function Schedule() {
                     }
                   }}
                 >
-                  {connecting === p ? 'Opening…' : 'Connect'}
+                  {connecting === p ? 'Opening…' : p === 'Instagram' && instagram.expired ? 'Reconnect' : 'Connect'}
                 </Button>
               )}
             </div>
@@ -86,6 +115,16 @@ export default function Schedule() {
         <p className="flex items-center gap-1.5 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
           <Lock className="h-3.5 w-3.5" /> Sign-in happens on the platform's own page (OAuth). We never see or store your password.
         </p>
+        {instagram.expired && (
+          <p className="flex items-center gap-1.5 border-t border-rose-100 bg-rose-50/60 px-5 py-3 text-xs text-rose-700">
+            <AlertTriangle className="h-3.5 w-3.5" /> Instagram sign-in expired{instagram.error ? ` (${instagram.error})` : ''}. Reconnect it to keep publishing.
+          </p>
+        )}
+        {instagram.live && (
+          <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+            Scheduled Instagram posts are published for real at their time. Facebook and LinkedIn are still practice only.
+          </p>
+        )}
       </Card>
 
       <Card
@@ -182,27 +221,38 @@ export default function Schedule() {
                     <StatusChip status={p.status} />
                   </td>
                   <td className="td text-right">
-                    {p.status === 'Published' && (
-                      <Button size="sm" variant="ghost">
-                        View
-                      </Button>
+                    {p.status === 'Published' && p.permalink && (
+                      <a href={p.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline">
+                        View on Instagram <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
                     )}
                     {p.status === 'Scheduled' && (
-                      <input type="date" className="input w-auto py-1 text-xs" min={today} value={p.on} aria-label={`Move ${p.title} to another date`}
-                        onChange={(e) => e.target.value && e.target.value >= today && movePost(p.id, e.target.value)} />
+                      <span className="inline-flex items-center gap-2">
+                        {p.platform === 'Instagram' && instagram.live && (
+                          <Button
+                            size="sm"
+                            icon={<Send className="h-3.5 w-3.5" />}
+                            disabled={publishing !== null}
+                            onClick={() => {
+                              if (window.confirm(`Post "${p.title}" to Instagram now?`)) void sendNow(p.id, false);
+                            }}
+                          >
+                            {publishing === p.id ? 'Posting…' : 'Publish now'}
+                          </Button>
+                        )}
+                        <input type="date" className="input w-auto py-1 text-xs" min={today} value={p.on} aria-label={`Move ${p.title} to another date`}
+                          onChange={(e) => e.target.value && e.target.value >= today && movePost(p.id, e.target.value)} />
+                      </span>
                     )}
                     {p.status === 'Failed' && (
                       <Button
                         size="sm"
                         variant="primary"
-                        disabled={!accounts[p.platform]}
+                        disabled={!accounts[p.platform] || publishing !== null}
                         title={!accounts[p.platform] ? `Reconnect ${p.platform} first` : undefined}
-                        onClick={() => {
-                          retryPost(p.id);
-                          notify('Retry queued');
-                        }}
+                        onClick={() => void sendNow(p.id, true)}
                       >
-                        Retry
+                        {publishing === p.id ? 'Posting…' : 'Retry'}
                       </Button>
                     )}
                   </td>
@@ -210,9 +260,9 @@ export default function Schedule() {
               ))}
           </tbody>
         </table>
-        {failed.some((f) => !accounts[f.platform]) && (
+        {needsReconnect.length > 0 && (
           <p className="flex items-center gap-1.5 border-t border-dashed border-rose-200 bg-rose-50/60 px-5 py-3 text-xs text-rose-700">
-            <AlertTriangle className="h-3.5 w-3.5" /> Failed: token expired. Reconnect Facebook, then retry.
+            <AlertTriangle className="h-3.5 w-3.5" /> Some posts failed because the account is not connected. Reconnect {needsReconnect.join(' and ')}, then retry.
           </p>
         )}
       </Card>

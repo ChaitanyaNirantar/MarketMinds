@@ -97,3 +97,31 @@ def generate(prompt: str, business) -> tuple[bytes, str]:
     if not ext:
         raise ImageError("Cloudflare did not return an image. Reword the image idea and try again.")
     return raw, ext
+
+
+def public_jpeg_url(item) -> str:
+    """An internet-reachable JPEG link for Instagram, which downloads the image itself and accepts only JPEG.
+    Goes through PUBLIC_APP_URL (the https tunnel), which forwards /api to Django."""
+    base = settings.PUBLIC_APP_URL.rstrip("/")
+    if not base.startswith("https://"):
+        raise ImageError("Set PUBLIC_APP_URL to your https tunnel address so Instagram can download the image, then restart.")
+    return f"{base}{signed_url(item)}?as=jpg"  # not ?format=: DRF reads that as its own response-format switch
+
+
+def as_jpeg(data: bytes) -> bytes:
+    """Convert PNG/WebP bytes to JPEG (transparent areas become white)."""
+    import io
+
+    from PIL import Image
+
+    with Image.open(io.BytesIO(data)) as img:
+        if img.mode in ("RGBA", "LA", "P"):
+            img = img.convert("RGBA")
+            background = Image.new("RGB", img.size, (255, 255, 255))
+            background.paste(img, mask=img.split()[-1])
+            img = background
+        else:
+            img = img.convert("RGB")
+        out = io.BytesIO()
+        img.save(out, "JPEG", quality=92)
+        return out.getvalue()

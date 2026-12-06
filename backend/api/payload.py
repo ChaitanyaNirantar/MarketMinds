@@ -45,6 +45,15 @@ def workspace_json(business: Business):
     strategy = getattr(current_goal, "strategy", None) if current_goal else None
     accounts = {a.platform: a.connected for a in business.accounts.all()}
     account_names = {a.platform: a.username for a in business.accounts.all() if a.connected and a.username}
+    ig = next((a for a in business.accounts.all() if a.platform == "Instagram"), None)
+    # What the Schedule and Results pages need about the real Instagram connection. Never includes the token.
+    instagram_status = {
+        "live": bool(ig and ig.is_live),
+        "expired": bool(ig and ig.status == "expired"),
+        "error": (ig.last_error if ig else "") or None,
+        "expiresAt": ig.token_expires_at.isoformat() if ig and ig.token_expires_at else None,
+        "lastSyncedAt": ig.last_synced_at.isoformat() if ig and ig.last_synced_at else None,
+    }
     for p in ("LinkedIn", "Instagram", "Facebook"):
         accounts.setdefault(p, False)
 
@@ -161,6 +170,7 @@ def workspace_json(business: Business):
         "content": content,
         "accounts": accounts,
         "accountNames": account_names,
+        "instagram": instagram_status,
         "imageKeySet": bool(business.cloudflare_account_id and business.cloudflare_api_token),
         "posts": [
             {
@@ -172,8 +182,10 @@ def workspace_json(business: Business):
                 "date": f"{p.scheduled_on:%a}, {p.scheduled_on:%b} {p.scheduled_on.day}",
                 "status": p.status,
                 "error": p.error or None,
+                "permalink": p.permalink or None,
+                "contentId": p.content.public_id if p.content else None,
             }
-            for p in business.posts.all()
+            for p in business.posts.select_related("content")
         ],
         "results": results,
         "websiteOutcomes": None

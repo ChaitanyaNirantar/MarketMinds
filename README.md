@@ -107,6 +107,23 @@ scripts/
   start-frontend.sh
 ```
 
+## Instagram publishing
+
+With `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` and an https `PUBLIC_APP_URL` set (see `.env.example`),
+Schedule > Connect opens Instagram's own login. After that:
+
+- **Scheduled Instagram posts are published for real** at their date and time. Run the scheduler in a third terminal:
+  `python backend/manage.py run_scheduler` (publishes due posts every minute, syncs stats every 3 hours).
+  `publish_due_posts` and `sync_metrics` run each step once, for cron or Task Scheduler.
+- **Publish now** and **Retry** on the Schedule page post immediately. A post more than
+  `PUBLISH_MAX_LATENESS_MINUTES` overdue is marked Failed instead of posted late.
+- Instagram needs an image on every post; PNG/WebP are converted to JPEG on the way out.
+- **Results > Sync from Instagram** stores each post's views, reach, likes, comments, saves and shares and puts the
+  campaign's total views in the Instagram row's impressions (labelled Connected). Clicks, leads and members stay manual.
+- Tokens are encrypted at rest (`TOKEN_ENCRYPTION_KEY`), renewed automatically in their last week, and never sent to the browser.
+  If Instagram rejects one, the account shows Reconnect.
+- Facebook and LinkedIn connect buttons are still simulated.
+
 ## Other commands
 
 ```bash
@@ -118,5 +135,5 @@ python backend/manage.py seed_demo
 
 ## Not in this prototype yet
 
-- OCR, DOCX/website ingestion, or live social-platform OAuth and publishing
+- OCR, DOCX/website ingestion, or Facebook/LinkedIn OAuth and publishing (Instagram is live, see above)
 - Production auth hardening (this is a local demo: `DEBUG=True`, SQLite, a committed dev secret)

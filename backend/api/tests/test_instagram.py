@@ -9,7 +9,8 @@ from rest_framework.test import APIClient
 from api import instagram
 from api.models import Business, SocialAccount
 
-IG = dict(INSTAGRAM_APP_ID="123", INSTAGRAM_APP_SECRET="s3cret", PUBLIC_APP_URL="https://demo.example")
+IG = dict(INSTAGRAM_APP_ID="123", INSTAGRAM_APP_SECRET="s3cret", PUBLIC_APP_URL="https://demo.example",
+          TOKEN_ENCRYPTION_KEY="GyFc51Jo_BF-7ImIcvrCcSs15zGOmNoBbL7yorU4-RI=")  # tests run with DEBUG off
 TOKEN = "IGlong-lived-token"
 
 

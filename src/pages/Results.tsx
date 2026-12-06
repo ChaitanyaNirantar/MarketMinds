@@ -1,7 +1,7 @@
 import clsx from 'clsx';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileUp, FlaskConical, Keyboard } from 'lucide-react';
+import { FileUp, FlaskConical, Keyboard, RefreshCw } from 'lucide-react';
 import { CampaignTabs } from '../components/Layout';
 import { Button, Card, Field, PageHeader, PlatformTag, Select, StatusChip } from '../components/ui';
 import { type ChannelResult, type ResultSource } from '../data/mock';
@@ -11,7 +11,9 @@ type Method = 'import' | 'type' | 'sample';
 const numericCols = ['impressions', 'clicks', 'leads', 'members'] as const;
 
 export default function Results() {
-  const { results, setResults, notify, loadSampleResults, websiteOutcomes } = useApp();
+  const { results, setResults, notify, loadSampleResults, websiteOutcomes, instagram, syncResults } = useApp();
+  const [syncing, setSyncing] = useState(false);
+  const [synced, setSynced] = useState(0);
   const [campaign, setCampaign] = useState('Fall Member Drive');
   const [method, setMethod] = useState<Method>('import');
   const [rows, setRows] = useState<ChannelResult[]>(results);
@@ -21,6 +23,23 @@ export default function Results() {
   const [touched, setTouched] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+
+  // After a sync, show the fresh numbers from the server (they are already saved there).
+  useEffect(() => {
+    if (synced) setRows(results);
+  }, [synced, results]);
+
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      notify(`Instagram: ${(await syncResults()) || 'done'}`);
+      setSynced((n) => n + 1);
+    } catch {
+      // the store already shows the error in the page banner
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const choose = (m: Method) => {
     setMethod(m);
@@ -79,7 +98,22 @@ export default function Results() {
         ))}
       </div>
 
-      <Card title="Channel results" className="mb-5">
+      <Card
+        title="Channel results"
+        className="mb-5"
+        action={
+          instagram.live ? (
+            <Button size="sm" icon={<RefreshCw className={clsx('h-3.5 w-3.5', syncing && 'animate-spin')} />} disabled={syncing} onClick={() => void sync()}>
+              {syncing ? 'Syncing…' : 'Sync from Instagram'}
+            </Button>
+          ) : undefined
+        }
+        subtitle={
+          instagram.live
+            ? `Instagram impressions come from your connected account${instagram.lastSyncedAt ? `, last synced ${new Date(instagram.lastSyncedAt).toLocaleString()}` : ''}. Clicks, leads and members are still yours to enter.`
+            : undefined
+        }
+      >
         <table className="w-full">
           <thead className="bg-slate-50">
             <tr>
@@ -102,14 +136,15 @@ export default function Results() {
                     <input
                       type="number"
                       value={r[k]}
-                      readOnly={r.source === 'Connected'}
+                      // Only impressions are read from Instagram; the other columns stay editable on a Connected row.
+                      readOnly={r.source === 'Connected' && k === 'impressions'}
                       onChange={(e) => {
                         setMethod('type');
-                        setRows(rows.map((x, i) => (i === idx ? { ...x, [k]: Number(e.target.value), source: x.source === 'Sample' ? 'Sample' : 'Typed' } : x)));
+                        setRows(rows.map((x, i) => (i === idx ? { ...x, [k]: Number(e.target.value), source: x.source === 'Sample' || x.source === 'Connected' ? x.source : 'Typed' } : x)));
                       }}
                       className={clsx(
                         'w-24 rounded-md border px-2 py-1.5 text-right text-sm tabular-nums focus:border-brand-500 focus:outline-none',
-                        r.source === 'Connected' ? 'border-transparent bg-transparent text-slate-500' : 'border-slate-200 bg-white',
+                        r.source === 'Connected' && k === 'impressions' ? 'border-transparent bg-transparent text-slate-500' : 'border-slate-200 bg-white',
                       )}
                     />
                   </td>
