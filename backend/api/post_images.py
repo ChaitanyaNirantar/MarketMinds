@@ -6,6 +6,7 @@ import base64
 import json
 import urllib.error
 import urllib.request
+import uuid
 
 from django.conf import settings
 from django.core import signing
@@ -39,25 +40,41 @@ def name_from_token(token: str) -> str:
     return signing.loads(token, salt=SALT)
 
 
+# Tuned on FLUX.2 [klein] 9B across gyms, bakeries, cafes and salons (Dec 2026):
+# - say what to show, not "no text": negations get ignored, so ask for plain, unbranded surfaces instead;
+# - leave the city out: the model printed "CHAMPAIGN IL" on a shirt;
+# - "clean, well-kept" beats "imperfect" (which made spaces look run-down);
+# - pin the people count, or it adds extra people (and puts people into product close-ups).
 def prompt_for(item, business) -> str:
-    where = f" in {business.location}" if business.location else ""
     return (
-        f"A realistic, candid photograph for an Instagram post by a small {business.industry or 'local'} business{where}. "
-        f"Scene: {item.image_idea or item.topic}. "
-        "Natural light, shot on a good phone camera, authentic everyday moment, real textures, not glossy stock photography. "
-        "Subject centered so the photo still works cropped to a vertical 4:5 post, with some calm space at the bottom. "
-        "No text, letters, signs, logos, watermarks or brand names anywhere in the image."
+        f"Candid smartphone photo for the Instagram feed of a small local {business.industry or 'business'}. "
+        f"Scene: {(item.image_idea or item.topic).rstrip('.')}. "
+        "Show exactly what the scene describes: include only the people it mentions, and if it mentions no people, show no people. "
+        "The space is clean, well-kept and inviting, real rather than staged. Soft natural window light. "
+        "Shot on an iPhone at eye level, 26mm lens, gentle depth of field, fine natural grain, true-to-life colors. "
+        "Any people look like real everyday customers and staff with natural expressions and real skin texture, wearing plain solid-color clothing. "
+        "Vertical 4:5 frame, main subject in the center with calm space in the lower third. "
+        "All surfaces, equipment, packaging and clothing are plain and unbranded."
     )
 
 
+def multipart(fields: dict) -> tuple[bytes, str]:
+    boundary = uuid.uuid4().hex
+    body = b"".join(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items()
+    ) + f"--{boundary}--\r\n".encode()
+    return body, f"multipart/form-data; boundary={boundary}"
+
+
 def generate(prompt: str) -> tuple[bytes, str]:
-    """Ask Cloudflare Workers AI (FLUX.1 schnell) for one image. Business industry/location and the image idea go to Cloudflare."""
+    """Ask Cloudflare Workers AI (FLUX.2, form fields) for one 1024x1280 (4:5) image. The industry and image idea go to Cloudflare."""
     if not (settings.CLOUDFLARE_ACCOUNT_ID and settings.CLOUDFLARE_API_TOKEN):
         raise ImageError("AI images are not set up yet. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to marketminds.env and restart.")
+    body, content_type = multipart({"prompt": prompt, "width": 1024, "height": 1280})
     req = urllib.request.Request(
         CLOUDFLARE_URL.format(account=settings.CLOUDFLARE_ACCOUNT_ID, model=settings.CLOUDFLARE_IMAGE_MODEL),
-        data=json.dumps({"prompt": prompt, "steps": 8}).encode(), method="POST",
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {settings.CLOUDFLARE_API_TOKEN}", "User-Agent": "MarketMinds/0.1"},
+        data=body, method="POST",
+        headers={"Content-Type": content_type, "Authorization": f"Bearer {settings.CLOUDFLARE_API_TOKEN}", "User-Agent": "MarketMinds/0.1"},
     )
     try:
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=90) as res:

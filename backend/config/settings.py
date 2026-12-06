@@ -104,8 +104,10 @@ PUBLIC_APP_URL = os.environ.get("PUBLIC_APP_URL", "http://localhost:5173")
 # Post photos: Cloudflare Workers AI (free daily allowance). The image idea and business industry/location go to Cloudflare.
 CLOUDFLARE_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
 CLOUDFLARE_API_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "")
-# FLUX.1 schnell allows commercial use; avoid FLUX.1 dev (non-commercial licence).
-CLOUDFLARE_IMAGE_MODEL = os.environ.get("CLOUDFLARE_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
+# FLUX.2 [klein] 9B won a side-by-side test (most phone-like, correct poses, native 4:5, ~10 s).
+# Any FLUX.2 model works (same form-field API); flux-1-schnell does not. Use is under Black Forest Labs'
+# terms via Cloudflare (https://bfl.ai/legal/terms-of-service): check them before a commercial launch.
+CLOUDFLARE_IMAGE_MODEL = os.environ.get("CLOUDFLARE_IMAGE_MODEL", "@cf/black-forest-labs/flux-2-klein-9b")
 DATA_UPLOAD_MAX_MEMORY_SIZE = 11 * 1024 * 1024
 FILE_UPLOAD_PERMISSIONS = 0o600
 FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o700

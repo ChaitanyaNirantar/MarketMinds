@@ -64,7 +64,12 @@ class PostImageTests(TestCase):
         sent = opened.call_args[0][0]
         self.assertIn(b"Sunrise class by the window", sent.data)
         self.assertEqual(sent.get_header("Authorization"), "Bearer cf-token")
-        self.assertIn("/accounts/acct/ai/run/@cf/black-forest-labs/flux-1-schnell", sent.full_url)
+        self.assertIn("/accounts/acct/ai/run/@cf/black-forest-labs/flux-2-klein-9b", sent.full_url)
+        self.assertTrue(sent.get_header("Content-type").startswith("multipart/form-data; boundary="))
+        self.assertIn(b'name="width"\r\n\r\n1024', sent.data)
+        self.assertIn(b'name="height"\r\n\r\n1280', sent.data)
+        self.assertIn(b"small local yoga studio", sent.data)
+        self.assertNotIn(b"Urbana", sent.data)  # the city gets painted onto clothing, so it stays out
         self.item.refresh_from_db()
         self.assertTrue(self.item.image_ai)
         self.upload(JPG, keep_ai_label="1")
