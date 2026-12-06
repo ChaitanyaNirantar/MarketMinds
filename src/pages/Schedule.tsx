@@ -1,17 +1,22 @@
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CalendarCheck, Download, Lock, Plug } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, ChevronLeft, ChevronRight, Download, Lock, Plug } from 'lucide-react';
 import { Button, Card, PageHeader, PlatformTag, StatusChip } from '../components/ui';
 import { PLATFORMS, type Platform } from '../data/mock';
 import { useApp } from '../store/AppStore';
 
-const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const dates = [2, 3, 4, 5, 6, 7, 8];
+// Local calendar dates as YYYY-MM-DD (toISOString would shift to UTC and can land on the wrong day).
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const mondayOf = (d: Date) => addDays(d, -((d.getDay() + 6) % 7));
 
 export default function Schedule() {
   const { accounts, accountNames, connect, connectInstagram, posts, retryPost, movePost, content, scheduleApproved, notify } = useApp();
   const [dragId, setDragId] = useState<string | null>(null);
+  const [week, setWeek] = useState(() => mondayOf(new Date()));
+  const today = ymd(new Date());
+  const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const [connecting, setConnecting] = useState<Platform | null>(null);
   const [params, setParams] = useSearchParams();
 
@@ -83,25 +88,39 @@ export default function Schedule() {
         </p>
       </Card>
 
-      <Card title="Week of Nov 2" subtitle="Drag a post to another day to reschedule" className="mb-5">
+      <Card
+        title={`Week of ${week.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: week.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })}`}
+        subtitle="Drag a post to another day to reschedule"
+        className="mb-5"
+        action={
+          <div className="flex items-center gap-1">
+            <Button size="sm" variant="ghost" aria-label="Previous week" icon={<ChevronLeft className="h-4 w-4" />} onClick={() => setWeek(addDays(week, -7))} />
+            <Button size="sm" variant="ghost" onClick={() => setWeek(mondayOf(new Date()))}>This week</Button>
+            <Button size="sm" variant="ghost" aria-label="Next week" icon={<ChevronRight className="h-4 w-4" />} onClick={() => setWeek(addDays(week, 7))} />
+          </div>
+        }
+      >
         <div className="grid grid-cols-7 divide-x divide-slate-100">
-          {days.map((d, i) => (
+          {days.map((d) => {
+            const on = ymd(d);
+            const past = on < today;
+            return (
             <div
-              key={d}
-              onDragOver={(e) => e.preventDefault()}
+              key={on}
+              onDragOver={(e) => !past && e.preventDefault()}
               onDrop={() => {
-                if (dragId) movePost(dragId, i);
+                if (dragId && !past) movePost(dragId, on);
                 setDragId(null);
               }}
-              className={clsx('min-h-[170px] p-2', dragId && 'bg-brand-50/40')}
+              className={clsx('min-h-[170px] p-2', past ? 'bg-slate-50/70' : dragId && 'bg-brand-50/40')}
             >
               <div className="mb-2 text-center">
-                <div className="text-xs font-semibold uppercase text-slate-500">{d}</div>
-                <div className="text-sm font-semibold tabular-nums text-slate-800">{dates[i]}</div>
+                <div className="text-xs font-semibold uppercase text-slate-500">{d.toLocaleDateString('en-US', { weekday: 'short' })}</div>
+                <div className={clsx('mx-auto w-7 rounded-full text-sm font-semibold tabular-nums', on === today ? 'bg-brand-600 text-white' : past ? 'text-slate-400' : 'text-slate-800')}>{d.getDate()}</div>
               </div>
               <div className="space-y-2">
                 {posts
-                  .filter((p) => p.day === i)
+                  .filter((p) => p.on === on)
                   .map((p) => (
                     <div
                       key={p.id}
@@ -124,7 +143,8 @@ export default function Schedule() {
                   ))}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
 
@@ -141,7 +161,7 @@ export default function Schedule() {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {[...posts]
-              .sort((a, b) => (a.status === 'Failed' ? -1 : b.status === 'Failed' ? 1 : a.day - b.day))
+              .sort((a, b) => (a.status === 'Failed' ? -1 : b.status === 'Failed' ? 1 : a.on.localeCompare(b.on)))
               .map((p) => (
                 <tr key={p.id} className={clsx(p.status === 'Failed' && 'bg-rose-50/40')}>
                   <td className="td">
@@ -168,9 +188,8 @@ export default function Schedule() {
                       </Button>
                     )}
                     {p.status === 'Scheduled' && (
-                      <Button size="sm" variant="ghost">
-                        Edit
-                      </Button>
+                      <input type="date" className="input w-auto py-1 text-xs" min={today} value={p.on} aria-label={`Move ${p.title} to another date`}
+                        onChange={(e) => e.target.value && e.target.value >= today && movePost(p.id, e.target.value)} />
                     )}
                     {p.status === 'Failed' && (
                       <Button

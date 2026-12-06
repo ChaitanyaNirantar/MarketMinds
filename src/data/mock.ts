@@ -233,21 +233,14 @@ export interface ScheduledPost {
   id: string;
   title: string;
   platform: Platform;
-  day: number;
+  /** Calendar date, YYYY-MM-DD. */
+  on: string;
   time: string;
+  /** Display label, e.g. "Tue, Dec 8". */
   date: string;
   status: ScheduleStatus;
   error?: string;
 }
-
-export const scheduledPosts: ScheduledPost[] = [
-  { id: 'sp1', title: 'Meet your coaches', platform: 'Instagram', day: 0, time: '9:00 AM', date: 'Nov 2', status: 'Scheduled' },
-  { id: 'sp2', title: 'Why coached training works', platform: 'LinkedIn', day: 1, time: '9:00 AM', date: 'Nov 3', status: 'Scheduled' },
-  { id: 'sp3', title: 'Lifting for runners', platform: 'Facebook', day: 2, time: '9:00 AM', date: 'Nov 4', status: 'Scheduled' },
-  { id: 'sp4', title: 'Myths about lifting', platform: 'Instagram', day: 3, time: '9:00 AM', date: 'Nov 5', status: 'Published' },
-  { id: 'sp5', title: 'What a class looks like', platform: 'Facebook', day: 4, time: '9:00 AM', date: 'Nov 6', status: 'Failed', error: 'Token expired. Reconnect Facebook, then retry.' },
-  { id: 'sp6', title: 'Member story: Dana', platform: 'Instagram', day: 5, time: '9:00 AM', date: 'Nov 7', status: 'Scheduled' },
-];
 
 export type ResultSource = 'Connected' | 'Imported' | 'Sample' | 'Typed';
 

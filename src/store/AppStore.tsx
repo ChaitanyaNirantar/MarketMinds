@@ -124,7 +124,7 @@ interface AppState {
 
   posts: ScheduledPost[];
   retryPost: (id: string) => Promise<void>;
-  movePost: (id: string, day: number) => Promise<void>;
+  movePost: (id: string, on: string) => Promise<void>;
   scheduleApproved: () => Promise<number>;
 
   results: ChannelResult[];
@@ -331,8 +331,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       retryPost: async (id) => {
         await run(() => api(`/posts/${id}/retry`, { method: 'POST', body: {} }));
       },
-      movePost: async (id, day) => {
-        await run(() => api(`/posts/${id}/move`, { method: 'POST', body: { day } }));
+      movePost: async (id, on) => {
+        await run(() => api(`/posts/${id}/move`, { method: 'POST', body: { on } }));
       },
       scheduleApproved: async () => {
         const ws = (await run(() => api<Workspace & { added?: number }>('/schedule/approved', { method: 'POST', body: {} }))) as

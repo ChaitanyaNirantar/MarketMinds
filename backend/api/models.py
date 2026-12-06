@@ -175,9 +175,8 @@ class ScheduledPost(models.Model):
     public_id = models.CharField(max_length=40)
     title = models.CharField(max_length=200)
     platform = models.CharField(max_length=40)
-    day = models.IntegerField(default=0)
+    scheduled_on = models.DateField()
     time = models.CharField(max_length=20, default="9:00 AM")
-    date = models.CharField(max_length=20, blank=True)
     status = models.CharField(max_length=20, default="Scheduled")
     error = models.TextField(blank=True)
 

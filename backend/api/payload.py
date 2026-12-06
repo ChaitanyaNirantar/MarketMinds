@@ -166,9 +166,9 @@ def workspace_json(business: Business):
                 "id": p.public_id,
                 "title": p.title,
                 "platform": p.platform,
-                "day": p.day,
+                "on": p.scheduled_on.isoformat(),
                 "time": p.time,
-                "date": p.date,
+                "date": f"{p.scheduled_on:%a}, {p.scheduled_on:%b} {p.scheduled_on.day}",
                 "status": p.status,
                 "error": p.error or None,
             }

@@ -1,6 +1,6 @@
 import os
 import time
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import authenticate, get_user_model
 from rest_framework.authtoken.models import Token
@@ -22,6 +22,7 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.core import signing
 from django.core.files.base import ContentFile
+from django.utils import timezone
 from django.utils.text import slugify
 from django.http import FileResponse, Http404, HttpResponseRedirect
 
@@ -30,7 +31,6 @@ from .payload import SAMPLE_RESULTS, current_campaign, source_json, workspace_js
 from .seed import seed_demo
 
 User = get_user_model()
-DAYS = ["Nov 2", "Nov 3", "Nov 4", "Nov 5", "Nov 6", "Nov 7", "Nov 8"]
 
 
 def business_of(request) -> Business:
@@ -202,9 +202,15 @@ def move_post(request, post_id):
     post = ScheduledPost.objects.filter(business=b, public_id=post_id).first()
     if not post:
         return Response({"detail": "Post not found."}, status=404)
-    day = int(request.data.get("day", post.day))
-    post.day = max(0, min(6, day))
-    post.date = DAYS[post.day]
+    if post.status != "Scheduled":
+        return Response({"detail": "Only scheduled posts can be moved."}, status=400)
+    try:
+        on = date.fromisoformat(str(request.data.get("on")))
+    except ValueError:
+        return Response({"detail": "Send the new date as YYYY-MM-DD."}, status=400)
+    if on < timezone.localdate():
+        return Response({"detail": "Pick today or a later date."}, status=400)
+    post.scheduled_on = on
     post.save()
     return ok_workspace(b)
 
@@ -218,17 +224,21 @@ def schedule_approved(request):
         return Response({"added": 0, **workspace_json(b)})
     scheduled_titles = set(b.posts.values_list("title", flat=True))
     to_add = [c for c in campaign.content.filter(status="Approved") if c.topic not in scheduled_titles]
+    # One post per day from tomorrow, skipping days that already have a post; the owner can drag them after.
+    taken = set(b.posts.values_list("scheduled_on", flat=True))
+    on = timezone.localdate()
     for i, c in enumerate(to_add):
-        platform = "Instagram" if c.platform == "All" else c.platform
-        day = 6 - (i % 2)
+        on += timedelta(days=1)
+        while on in taken:
+            on += timedelta(days=1)
+        taken.add(on)
         ScheduledPost.objects.create(
             business=b,
             public_id=f"sp-{c.public_id}",
             title=c.topic,
-            platform=platform,
-            day=day,
+            platform="Instagram" if c.platform == "All" else c.platform,
+            scheduled_on=on,
             time="12:00 PM" if i % 2 else "5:30 PM",
-            date=DAYS[day],
             status="Scheduled",
         )
     payload = workspace_json(b)
