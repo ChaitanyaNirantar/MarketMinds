@@ -78,6 +78,9 @@ def strict_schema(node):
     if not isinstance(node, dict):
         return node
     out = {k: strict_schema(v) for k, v in node.items() if k not in STRICT_DROP}
+    if isinstance(node.get("properties"), dict):
+        # Field names are not keywords: a field called "title" must survive the drop above.
+        out["properties"] = {name: strict_schema(v) for name, v in node["properties"].items()}
     if out.get("type") == "object" or "properties" in out:
         out["additionalProperties"] = False
         out["required"] = list(out.get("properties", {}))

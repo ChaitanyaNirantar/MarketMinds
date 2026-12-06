@@ -87,3 +87,14 @@ class GroqTests(SimpleTestCase):
         with patch("api.rag.client.request", return_value={"done": True, "message": {"content": "{}"}}) as local:
             self.assertEqual(client.chat([], {}), "{}")
         self.assertEqual(local.call_args[0][0], "/api/chat")
+
+    def test_strict_schema_keeps_fields_named_like_keywords(self):
+        # Regression: "title" is both a JSON-schema keyword (dropped) and an Idea field (must stay required).
+        schema = client.strict_schema(Answer.model_json_schema())
+        idea = schema["$defs"]["Idea"]
+        self.assertIn("title", idea["properties"])
+        self.assertIn("title", idea["required"])
+        self.assertNotIn("title", schema)  # the model-level label is still dropped
+        post = client.strict_schema(ContentAnswer.model_json_schema())["$defs"]["Post"]
+        self.assertEqual(set(post["required"]), set(post["properties"]))
+        self.assertIn("hooks", post["required"])
