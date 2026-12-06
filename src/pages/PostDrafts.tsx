@@ -19,7 +19,10 @@ function DraftCard({ post, index, job, choice, onChange, disabled }: {
   post: DraftPost; index: number; job: AIJob; choice: Choice; onChange: (c: Choice) => void; disabled: boolean;
 }) {
   const { business, accountNames } = useApp();
-  const hook = post.hooks?.find((h) => choice.caption.startsWith(h)) ?? choice.caption.split('\n')[0];
+  // The AI's own opening line is offered too: it doesn't always start the caption with hooks[0].
+  const opener = post.caption.split('\n')[0];
+  const hooks = post.hooks?.length ? [opener, ...post.hooks.filter((h) => h !== opener)] : [];
+  const hook = hooks.find((h) => choice.caption.startsWith(h)) ?? choice.caption.split('\n')[0];
   return (
     <Card className="mb-5 p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -33,13 +36,13 @@ function DraftCard({ post, index, job, choice, onChange, disabled }: {
 
       <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
         <div>
-          {post.hooks?.length ? (
+          {hooks.length ? (
             <fieldset className="mb-3">
               <legend className="label">Pick the opening line (the hook)</legend>
               <div className="flex flex-col gap-1.5">
-                {post.hooks.map((h) => (
+                {hooks.map((h) => (
                   <button key={h} type="button" disabled={disabled} aria-pressed={hook === h}
-                    onClick={() => onChange({ ...choice, caption: swapHook(choice.caption, post.hooks ?? [], h) })}
+                    onClick={() => onChange({ ...choice, caption: swapHook(choice.caption, hooks, h) })}
                     className={`rounded-lg border px-3 py-2 text-left text-sm ${hook === h ? 'border-brand-600 bg-brand-50 font-medium' : 'border-slate-200 hover:bg-slate-50'}`}>
                     {h}
                   </button>

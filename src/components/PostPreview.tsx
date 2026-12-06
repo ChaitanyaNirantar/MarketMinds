@@ -25,7 +25,7 @@ export function PostPreview({ item, platform, name, location, username }: {
   const g = tone(item.id);
   const tags = platform === 'Instagram' && item.hashtags?.length ? '\n\n' + item.hashtags.join(' ') : '';
   const caption = (platform === 'LinkedIn' ? item.caption.replace(/#\w+/g, '').trim() : item.caption) + tags;
-  const handle = username || name.toLowerCase().replace(/[^a-z0-9_.]/g, '');
+  const handle = username || name.toLowerCase().replace(/[^a-z0-9_.]/g, '').replace(/^\.+|\.+$/g, ''); // IG names can't start/end with '.'
   const initials = name.split(/\s+/).slice(0, 2).map((w) => w[0] ?? '').join('').toUpperCase();
   const folded = platform === 'Instagram' && !open && caption.length > IG_FOLD;
   return (
