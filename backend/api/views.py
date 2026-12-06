@@ -1,3 +1,4 @@
+import os
 import time
 from datetime import date
 
@@ -21,6 +22,7 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.core import signing
 from django.core.files.base import ContentFile
+from django.utils.text import slugify
 from django.http import FileResponse, Http404, HttpResponseRedirect
 
 from . import instagram, post_images
@@ -398,4 +400,4 @@ def post_media(_request, token):
     item = ContentItem.objects.filter(image=name).first()
     if not item:
         raise Http404
-    return FileResponse(item.image.open("rb"))
+    return FileResponse(item.image.open("rb"), filename=f"{slugify(item.topic) or 'post'}{os.path.splitext(name)[1]}")

@@ -14,12 +14,13 @@ export default function Dashboard() {
   const pct = Math.round((members / target) * 100);
   const byChannel = [...results].sort((a, b) => b.members - a.members);
   const maxMembers = Math.max(1, ...byChannel.map((c) => c.members));
+  const outcome = goal.outcome || 'Results';
   const expectedByNow = Math.round((18 / 30) * target);
 
   const kpis = [
-    { label: 'New members', value: fmt(members), delta: '+14 vs last month' },
+    { label: outcome, value: fmt(members), delta: '+14 vs last month' },
     { label: 'Website visits', value: '1,240', delta: '+9% (all campaigns)' },
-    { label: 'Visit-to-trial rate', value: '9.5%', delta: '+0.8 pts' },
+    { label: 'Visit-to-result rate', value: '9.5%', delta: '+0.8 pts' },
   ];
 
   return (
@@ -30,7 +31,7 @@ export default function Dashboard() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-brand-200">Goal</div>
-            <h2 className="mt-1 text-xl font-semibold">{goal.target} new {goal.outcome.toLowerCase()} by {goal.deadline ? new Date(goal.deadline + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}</h2>
+            <h2 className="mt-1 text-xl font-semibold">{goal.target} {outcome.toLowerCase()} by {goal.deadline ? new Date(goal.deadline + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}</h2>
           </div>
           <Button className="border-white/30 bg-white/10 text-white hover:bg-white/20" icon={<Plus className="h-4 w-4" />} onClick={() => navigate('/goals/new')}>
             New goal
@@ -72,7 +73,7 @@ export default function Dashboard() {
             <thead className="bg-slate-50">
               <tr>
                 <th className="th">Campaign</th>
-                <th className="th text-right">Members</th>
+                <th className="th text-right">{outcome}</th>
                 <th className="th">Status</th>
                 <th className="th w-8" />
               </tr>
@@ -94,7 +95,7 @@ export default function Dashboard() {
           </table>
         </Card>
 
-        <Card title="New members by channel" subtitle="Outcomes, not impressions">
+        <Card title={`${outcome} by channel`} subtitle="Outcomes, not impressions">
           <div className="flex h-[188px] items-end justify-around gap-6 px-8 pb-5 pt-6">
             {byChannel.map((c, i) => (
               <div key={c.channel} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
@@ -118,7 +119,7 @@ export default function Dashboard() {
               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Medium confidence</span>
             </div>
             <p className="mt-1 text-[15px] text-slate-700">
-              Instagram brought the most impressions, but Facebook produced more new members. Shift more of the next campaign to Facebook and test a testimonial post.
+              Instagram brought the most impressions, but Facebook produced more {outcome.toLowerCase()}. Shift more of the next campaign to Facebook and test a testimonial post.
             </p>
           </div>
           <div className="flex items-center gap-2 self-center">

@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, ImagePlus, LayoutTemplate, Loader2, Pencil, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Check, Copy, Download, ImagePlus, LayoutTemplate, Loader2, Pencil, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { PostPreview, renderCard, tone } from '../components/PostPreview';
 import { api } from '../api';
 import { CampaignTabs } from '../components/Layout';
@@ -195,6 +195,34 @@ export default function ContentApproval() {
                 <div className="mb-3 flex items-center gap-2 text-xs text-slate-500">
                   Status: <StatusChip status={active.status} />
                 </div>
+                {active.status === 'Approved' && (
+                  <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-3">
+                    <span className="mr-auto text-xs text-slate-600">Ready to post by hand:</span>
+                    <Button icon={<Copy className="h-4 w-4" />} onClick={async () => {
+                      const tags = active.hashtags?.filter((t) => !active.caption.includes(t)).join(' ');
+                      const text = tags ? `${active.caption}\n\n${tags}` : active.caption;
+                      // Some browsers (and embedded views) deny the Clipboard API; the older copy command still works there.
+                      const copied = await navigator.clipboard?.writeText(text).then(() => true, () => false) || (() => {
+                        const box = Object.assign(document.createElement('textarea'), { value: text });
+                        document.body.append(box);
+                        box.select();
+                        const ok = document.execCommand('copy');
+                        box.remove();
+                        return ok;
+                      })();
+                      notify(copied ? 'Caption copied' : 'Could not copy. Select the caption text and copy it instead.');
+                    }}>
+                      Copy caption
+                    </Button>
+                    {active.imageUrl ? (
+                      <a href={active.imageUrl} download className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50">
+                        <Download className="h-4 w-4" /> Download image
+                      </a>
+                    ) : (
+                      <span className="text-xs text-slate-500">Add a photo below to download it.</span>
+                    )}
+                  </div>
+                )}
                 <div className="flex flex-wrap justify-end gap-2">
                   <Button
                     variant="danger"

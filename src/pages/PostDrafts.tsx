@@ -10,7 +10,12 @@ import { useApp, type Workspace } from '../store/AppStore';
 // Replace whichever hook the caption opens with; if the owner rewrote it, put the new hook on its own first line.
 function swapHook(caption: string, hooks: string[], next: string) {
   const current = hooks.find((h) => caption.startsWith(h));
-  return current ? next + caption.slice(current.length) : `${next}\n${caption}`;
+  if (!current) return `${next}\n${caption}`;
+  const rest = caption.slice(current.length);
+  if (rest.startsWith(`\n${next}`)) return rest.slice(1); // picking a line we kept below: it moves back up
+  // A replaced line with a price or number the rest doesn't repeat (e.g. "$5 off") stays as line 2, so the offer isn't lost.
+  const lost = (current.match(/\d[\d.,]*/g) ?? []).some((n) => !(next + rest).includes(n));
+  return lost ? `${next}\n${current}${rest}` : next + rest;
 }
 
 interface Choice { selected: boolean; caption: string; cta: string }

@@ -51,7 +51,9 @@ class PostImageTests(TestCase):
         self.assertEqual(r.status_code, 200)
         url = self.image_url(r)
         self.assertTrue(url.startswith("/api/media/"))
-        self.assertEqual(b"".join(APIClient().get(url).streaming_content), PNG)  # no auth needed: the link is the permission
+        served = APIClient().get(url)
+        self.assertEqual(b"".join(served.streaming_content), PNG)  # no auth needed: the link is the permission
+        self.assertIn('filename="beginner-classes.png"', served["Content-Disposition"])  # name used by "Download image"
         self.assertEqual(APIClient().get(url[:-3] + "xyz").status_code, 404)  # tampered link
         self.item.refresh_from_db()
         self.assertFalse(self.item.image_ai)
