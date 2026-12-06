@@ -1,4 +1,4 @@
-"""Post images: owner uploads, Gemini-generated photos, and signed links to view them.
+"""Post images: owner uploads, AI-generated photos, and signed links to view them.
 
 Images live in private MEDIA_ROOT. The browser (and later Instagram, which must fetch the
 image itself) reads them through an unguessable signed link instead of the auth token."""
@@ -12,7 +12,7 @@ from django.core import signing
 
 SALT = "marketminds.post-image"
 MAX_BYTES = 8 * 1024 * 1024
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}"
 
 
 class ImageError(Exception):
@@ -45,43 +45,37 @@ def prompt_for(item, business) -> str:
         f"A realistic, candid photograph for an Instagram post by a small {business.industry or 'local'} business{where}. "
         f"Scene: {item.image_idea or item.topic}. "
         "Natural light, shot on a good phone camera, authentic everyday moment, real textures, not glossy stock photography. "
-        "Vertical 4:5 framing with the subject centered and some calm space at the bottom. "
+        "Subject centered so the photo still works cropped to a vertical 4:5 post, with some calm space at the bottom. "
         "No text, letters, signs, logos, watermarks or brand names anywhere in the image."
     )
 
 
 def generate(prompt: str) -> tuple[bytes, str]:
-    """Ask Gemini for one 4:5 image. Business name/industry/location and the image idea are sent to Google."""
-    if not settings.GEMINI_API_KEY:
-        raise ImageError("AI images are not set up yet. Add GEMINI_API_KEY to marketminds.env and restart.")
-    body = json.dumps({
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": "4:5"}},
-    }).encode()
+    """Ask Cloudflare Workers AI (FLUX.1 schnell) for one image. Business industry/location and the image idea go to Cloudflare."""
+    if not (settings.CLOUDFLARE_ACCOUNT_ID and settings.CLOUDFLARE_API_TOKEN):
+        raise ImageError("AI images are not set up yet. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to marketminds.env and restart.")
     req = urllib.request.Request(
-        GEMINI_URL.format(model=settings.GEMINI_IMAGE_MODEL), data=body, method="POST",
-        headers={"Content-Type": "application/json", "x-goog-api-key": settings.GEMINI_API_KEY, "User-Agent": "MarketMinds/0.1"},
+        CLOUDFLARE_URL.format(account=settings.CLOUDFLARE_ACCOUNT_ID, model=settings.CLOUDFLARE_IMAGE_MODEL),
+        data=json.dumps({"prompt": prompt, "steps": 8}).encode(), method="POST",
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {settings.CLOUDFLARE_API_TOKEN}", "User-Agent": "MarketMinds/0.1"},
     )
     try:
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=90) as res:
             data = json.load(res)
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode(errors="replace")[:2000]
-        if exc.code in (401, 403) or "API_KEY_INVALID" in detail:
-            raise ImageError("Gemini rejected the API key. Check GEMINI_API_KEY in marketminds.env.") from exc
-        if exc.code == 429 and "limit: 0" in detail:
-            raise ImageError("Your Gemini key's free tier does not include image generation. Turn on billing for it in Google AI Studio, then try again.") from exc
-        if exc.code == 429:
-            raise ImageError("Gemini's image quota is used up for now. Wait a bit, or enable billing in Google AI Studio.") from exc
-        raise ImageError(f"Gemini could not make the image ({exc.code}). Try again.") from exc
+        detail = exc.read().decode(errors="replace")[:2000].lower()
+        if exc.code in (401, 403):
+            raise ImageError("Cloudflare rejected the API token. Check CLOUDFLARE_API_TOKEN (it needs Workers AI permission) and CLOUDFLARE_ACCOUNT_ID.") from exc
+        if exc.code == 429 or "allocation" in detail or "neurons" in detail:
+            raise ImageError("Today's free Cloudflare image allowance is used up. It resets daily; try again tomorrow.") from exc
+        if "nsfw" in detail or "flagged" in detail:
+            raise ImageError("Cloudflare declined this image idea. Reword the image idea and try again.") from exc
+        raise ImageError(f"Cloudflare could not make the image ({exc.code}). Try again.") from exc
     except (urllib.error.URLError, TimeoutError) as exc:
-        raise ImageError("Could not reach Gemini. Check your internet connection and try again.") from exc
-    for cand in data.get("candidates") or []:
-        for part in (cand.get("content") or {}).get("parts") or []:
-            inline = part.get("inlineData") or part.get("inline_data")
-            if inline and inline.get("data"):
-                raw = base64.b64decode(inline["data"])
-                ext = kind_of(raw)
-                if ext:
-                    return raw, ext
-    raise ImageError("Gemini declined this image idea. Reword the image idea and try again.")
+        raise ImageError("Could not reach Cloudflare. Check your internet connection and try again.") from exc
+    encoded = (data.get("result") or {}).get("image")
+    raw = base64.b64decode(encoded) if encoded else b""
+    ext = kind_of(raw)
+    if not ext:
+        raise ImageError("Cloudflare did not return an image. Reword the image idea and try again.")
+    return raw, ext

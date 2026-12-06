@@ -310,7 +310,7 @@ function ImagePanel({ item, name }: { item: ContentItem; name: string }) {
           {busy === 'card' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LayoutTemplate className="h-4 w-4" />} {item.imageUrl ? 'Add headline to photo' : 'Make branded card'}
         </Button>
       </div>
-      {busy === 'generate' && <p className="mt-2 text-xs text-slate-500" role="status">Gemini is painting your photo; this takes 10–30 seconds.</p>}
+      {busy === 'generate' && <p className="mt-2 text-xs text-slate-500" role="status">Making your photo; this takes 5–20 seconds.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-rose-700">{error}</p>}
       {item.imageAi && <p className="mt-2 text-xs text-slate-500">AI-generated. Turn on Instagram's “AI info” label when posting, and use real photos for your actual space, products and members.</p>}
     </div>

@@ -1,4 +1,4 @@
-"""Post images: upload checks, Gemini generation (mocked), signed viewing links and ownership."""
+"""Post images: upload checks, AI generation (mocked), signed viewing links and ownership."""
 import base64
 import io
 import json
@@ -19,11 +19,11 @@ JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 MEDIA = tempfile.mkdtemp()
 
 
-def gemini_reply(*_args, **_kwargs):
-    return {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "image/png", "data": base64.b64encode(PNG).decode()}}]}}]}
+def ai_reply():
+    return {"success": True, "result": {"image": base64.b64encode(JPG).decode()}}
 
 
-@override_settings(MEDIA_ROOT=MEDIA, GEMINI_API_KEY="g-key")
+@override_settings(MEDIA_ROOT=MEDIA, CLOUDFLARE_ACCOUNT_ID="acct", CLOUDFLARE_API_TOKEN="cf-token")
 class PostImageTests(TestCase):
     @classmethod
     def tearDownClass(cls):
@@ -58,12 +58,13 @@ class PostImageTests(TestCase):
 
     def test_generate_labels_ai_and_card_over_it_keeps_label(self):
         with patch("api.post_images.urllib.request.OpenerDirector.open") as opened:
-            opened.return_value.__enter__.return_value = io.BytesIO(json.dumps(gemini_reply()).encode())
+            opened.return_value.__enter__.return_value = io.BytesIO(json.dumps(ai_reply()).encode())
             r = self.api.post("/api/content/p1/image/generate", {"idea": "Sunrise class by the window"}, format="json")
         self.assertEqual(r.status_code, 200)
         sent = opened.call_args[0][0]
         self.assertIn(b"Sunrise class by the window", sent.data)
-        self.assertEqual(sent.get_header("X-goog-api-key"), "g-key")
+        self.assertEqual(sent.get_header("Authorization"), "Bearer cf-token")
+        self.assertIn("/accounts/acct/ai/run/@cf/black-forest-labs/flux-1-schnell", sent.full_url)
         self.item.refresh_from_db()
         self.assertTrue(self.item.image_ai)
         self.upload(JPG, keep_ai_label="1")
@@ -73,11 +74,11 @@ class PostImageTests(TestCase):
         self.item.refresh_from_db()
         self.assertFalse(self.item.image_ai)
 
-    @override_settings(GEMINI_API_KEY="")
+    @override_settings(CLOUDFLARE_API_TOKEN="")
     def test_generate_without_key_explains_setup(self):
         r = self.api.post("/api/content/p1/image/generate", {}, format="json")
         self.assertEqual(r.status_code, 502)
-        self.assertIn("GEMINI_API_KEY", r.json()["detail"])
+        self.assertIn("CLOUDFLARE_API_TOKEN", r.json()["detail"])
 
     def test_other_owner_cannot_touch_the_post(self):
         other = APIClient()

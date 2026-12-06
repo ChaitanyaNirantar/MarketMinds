@@ -43,7 +43,7 @@ export function PostPreview({ item, platform, name, location, username }: {
       {item.imageUrl ? (
         <div className={clsx('relative bg-slate-100', platform === 'Instagram' ? 'aspect-[4/5]' : 'aspect-[1.91/1]')}>
           <img src={item.imageUrl} alt={item.topic} className="h-full w-full object-cover" />
-          {item.imageAi && <span className="absolute left-2 top-2 rounded bg-black/55 px-1.5 py-0.5 text-[10px] text-white">AI info</span>}
+          {item.imageAi && <span className="absolute right-2 top-2 rounded bg-black/55 px-1.5 py-0.5 text-[10px] text-white">AI info</span>}
         </div>
       ) : (
         <div className={clsx('relative flex items-end bg-gradient-to-br p-4 text-white', g, platform === 'Instagram' ? 'aspect-[4/5]' : 'aspect-[1.91/1]')}>

@@ -379,7 +379,7 @@ def generate_post_image(request, content_id):
     if idea:
         item.image_idea = idea[:300]
         item.save(update_fields=["image_idea"])
-    # shortcut: waits on Gemini inside the request (~10-30 s); move to the AI worker queue if it ever runs on a shared server.
+    # shortcut: waits on the image AI inside the request (~5-20 s); move to the AI worker queue if it ever runs on a shared server.
     try:
         data, ext = post_images.generate(post_images.prompt_for(item, item.campaign.business))
     except post_images.ImageError as exc:
