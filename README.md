@@ -19,6 +19,36 @@ The example business is **Iron Peak Fitness**, a strength-training studio in Cha
 
 The React app talks to Django at `/api`. In development Vite proxies that to `http://127.0.0.1:8000`.
 
+## Quick start for teammates (macOS)
+
+Everything runs on your own machine with your own keys; nothing secret is in the repo.
+
+1. Install **Python 3.10+**, **Node.js 18.18+** and **[Ollama](https://ollama.com)**, and get a free Groq key at https://console.groq.com/keys.
+2. One-time setup in the repo folder:
+
+   ```bash
+   python3 -m venv backend/.venv
+   backend/.venv/bin/pip install -r backend/requirements.txt
+   npm install
+   cp .env.example marketminds.env
+   ```
+
+3. In `marketminds.env` set `AI_CHAT_PROVIDER=groq` and paste your key after `GROQ_API_KEY=`. `marketminds.env` is Git-ignored; never commit it.
+4. Start everything (Ollama, API, AI worker, website) with one command, or double-click the file in Finder:
+
+   ```bash
+   ./start-marketminds.command
+   ```
+
+   Open http://localhost:5173 and sign up. Your data lives in your own `backend/db.sqlite3`. Close that terminal window to stop. Logs are in `logs/`.
+
+Optional extras (the app works without them and tells you what's missing):
+
+| Extra | What you need |
+| --- | --- |
+| AI post photos | Your own Cloudflare account ID and Workers AI API token, entered in the app on the Content page (Post image). |
+| Instagram connect | A Meta app (ask the owner to add you as a tester on the team's app, or create your own), its App ID, App secret and Unified login Configuration ID in `marketminds.env`, and a public HTTPS address: run `cloudflared tunnel --url http://localhost:5173`, put the address it prints in `PUBLIC_APP_URL`, register `<that address>/api/instagram/callback` as a redirect URL in the Meta app (Instagram > API setup with Unified login, and Facebook Login for Business > Settings > Valid OAuth Redirect URIs), then restart. A new tunnel gets a new address, so repeat this each time. |
+
 ## Run locally (two terminals)
 
 Requirements: **Python 3.10+** and **Node.js 18.18+**.
@@ -69,7 +99,7 @@ Django admin: http://127.0.0.1:8000/admin/ (create a superuser with `python mana
 
 Approving a post, connecting Facebook, retrying a failed publish, saving results, editing the business profile, and accepting a recommendation all persist in SQLite. Restarting the servers keeps your changes until you run `python manage.py seed_demo` again, which resets the demo account.
 
-PDF/TXT indexing, semantic retrieval, strategy ideas, AI post drafts, and performance recommendations use local Ollama with cited evidence. See [README_AI.md](README_AI.md) for model installation, the required background worker, evaluation, and limitations. Social connect and publishing remain simulated; they are not live integrations.
+PDF/TXT indexing, semantic retrieval, strategy ideas, AI post drafts, and performance recommendations use local Ollama with cited evidence. See [README_AI.md](README_AI.md) for model installation, the required background worker, evaluation, and limitations. Instagram connect is a real Meta login; publishing and the other social connections are still simulated.
 
 ## Local AI workflow
 
