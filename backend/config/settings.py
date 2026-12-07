@@ -99,6 +99,7 @@ GROQ_CHAT_MODEL = os.environ.get("GROQ_CHAT_MODEL", "openai/gpt-oss-120b")
 # Instagram API with Instagram Login (Meta app > Instagram > API setup with Instagram login).
 INSTAGRAM_APP_ID = os.environ.get("INSTAGRAM_APP_ID", "")
 INSTAGRAM_APP_SECRET = os.environ.get("INSTAGRAM_APP_SECRET", "")
+INSTAGRAM_CONFIG_ID = os.environ.get("INSTAGRAM_CONFIG_ID", "")  # newer apps: Instagram > API setup with Unified login
 # Address owners open the app at. Meta requires https, so use a tunnel (e.g. ngrok) URL in development.
 PUBLIC_APP_URL = os.environ.get("PUBLIC_APP_URL", "http://localhost:5173")
 # Post photos: Cloudflare Workers AI. Each owner enters their own account ID and API token in the app

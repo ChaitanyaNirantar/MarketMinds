@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 from api import instagram
 from api.models import Business, SocialAccount
 
-IG = dict(INSTAGRAM_APP_ID="123", INSTAGRAM_APP_SECRET="s3cret", PUBLIC_APP_URL="https://demo.example")
+IG = dict(INSTAGRAM_APP_ID="123", INSTAGRAM_APP_SECRET="s3cret", INSTAGRAM_CONFIG_ID="", PUBLIC_APP_URL="https://demo.example")
 TOKEN = "IGlong-lived-token"
 
 
@@ -68,3 +68,42 @@ class InstagramConnectTests(TestCase):
     def test_instagram_cannot_be_faked_through_simulated_connect(self):
         r = self.client.post("/api/accounts/Instagram/connect", {}, format="json")
         self.assertEqual(r.status_code, 400)
+
+
+def fake_unified_call(url, form=None):
+    if "/oauth/access_token?" in url:
+        q = parse_qs(urlparse(url).query)
+        assert q["code"] == ["abc"] and q["redirect_uri"] == ["https://demo.example/api/instagram/callback"]
+        return {"access_token": TOKEN}
+    if "/me/assigned_instagram_accounts?" in url:
+        return {"data": []}
+    if "/me/accounts?" in url:
+        return {"data": [{"id": "p1"}, {"id": "p2", "instagram_business_account": {"id": "1784", "username": "ironpeak"}}]}
+    raise AssertionError(url)
+
+
+@override_settings(**{**IG, "INSTAGRAM_CONFIG_ID": "999"})
+class UnifiedLoginTests(InstagramConnectTests):
+    def test_connect_returns_instagram_login_url(self):
+        url = self.client.post("/api/instagram/connect", {}, format="json").json()["url"]
+        self.assertTrue(url.startswith(instagram.FB_DIALOG))
+        q = parse_qs(urlparse(url).query)
+        self.assertEqual((q["client_id"], q["config_id"]), (["123"], ["999"]))
+        self.assertNotIn("scope", q)
+        self.assertEqual(instagram.business_id_from_state(q["state"][0]), self.business.id)
+
+    def test_callback_saves_account_and_never_leaks_token(self):
+        state = self.start()["state"][0]
+        with patch("api.instagram._call", side_effect=fake_unified_call):
+            r = APIClient().get("/api/instagram/callback", {"code": "abc#_", "state": state})
+        self.assertEqual(r["Location"], "https://demo.example/schedule?instagram=connected")
+        acct = SocialAccount.objects.get(business=self.business, platform="Instagram")
+        self.assertEqual((acct.username, acct.external_id, acct.access_token, acct.token_expires_at), ("ironpeak", "1784", TOKEN, None))
+        self.assertNotIn(TOKEN, self.client.get("/api/workspace").content.decode())
+
+    def test_no_shared_account_explains_what_to_do(self):
+        state = self.start()["state"][0]
+        with patch("api.instagram._call", side_effect=lambda url, form=None: {"access_token": TOKEN} if "access_token?" in url else {"data": []}):
+            r = APIClient().get("/api/instagram/callback", {"code": "abc", "state": state})
+        self.assertIn("No+Instagram+professional+account", r["Location"])
+        self.assertFalse(SocialAccount.objects.filter(platform="Instagram").exists())
