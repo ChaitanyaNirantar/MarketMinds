@@ -45,17 +45,27 @@ def name_from_token(token: str) -> str:
 # - leave the city out: the model printed "CHAMPAIGN IL" on a shirt;
 # - "clean, well-kept" beats "imperfect" (which made spaces look run-down);
 # - pin the people count, or it adds extra people (and puts people into product close-ups).
-def prompt_for(item, business) -> str:
+# Structure from BFL's FLUX.2 prompting guide (docs.bfl.ai/guides/prompting_guide_flux2): subject first (early words
+# weigh most), then setting, a named camera and light, real textures; 30-80 words; positive phrasing only.
+def prompt_style(business) -> str:
+    """Everything after the scene. Sent to the app too, so owners see the exact prompt before generating."""
+    # The image idea already carries the strategy (audience, offer moment); the brand voice sets the mood.
+    voices = [v for v in business.brand_voices or [] if isinstance(v, str) and v.strip()]
+    mood = f"Mood: {', '.join(v.strip().lower() for v in voices[:3])}. " if voices else ""
     return (
-        f"Candid smartphone photo for the Instagram feed of a small local {business.industry or 'business'}. "
-        f"Scene: {(item.image_idea or item.topic).rstrip('.')}. "
-        "Show exactly what the scene describes: include only the people it mentions, and if it mentions no people, show no people. "
-        "The space is clean, well-kept and inviting, real rather than staged. Soft natural window light. "
-        "Shot on an iPhone at eye level, 26mm lens, gentle depth of field, fine natural grain, true-to-life colors. "
-        "Any people look like real everyday customers and staff with natural expressions and real skin texture, wearing plain solid-color clothing. "
-        "Vertical 4:5 frame, main subject in the center with calm space in the lower third. "
-        "All surfaces, equipment, packaging and clothing are plain and unbranded."
+        f"inside a small independent {(business.industry or 'local business').lower()}. "
+        "Only the people named in the scene appear. "
+        f"{mood}"
+        "Candid documentary photo, shot on a Fujifilm X100V, 23mm lens at f/2, eye level, "
+        "soft natural window light with gentle shadows. "
+        "Realistic textures: natural skin, worn wood, fabric weave, light film grain, true-to-life warm colors. "
+        "Clean, well-kept space with plain, unbranded surfaces, packaging and clothing. "
+        "Vertical 4:5 frame, subject centered."
     )
+
+
+def prompt_for(item, business) -> str:
+    return f"{(item.image_idea or item.topic).strip().rstrip('.')}, {prompt_style(business)}"
 
 
 def multipart(fields: dict) -> tuple[bytes, str]:

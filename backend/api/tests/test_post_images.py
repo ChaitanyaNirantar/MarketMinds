@@ -34,7 +34,7 @@ class PostImageTests(TestCase):
 
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="owner", password="testing-password")
-        business = Business.objects.create(user=self.user, name="Harbor Yoga", industry="yoga studio", location="Urbana, IL",
+        business = Business.objects.create(user=self.user, name="Harbor Yoga", industry="yoga studio", location="Urbana, IL", brand_voices=["Calm", "Friendly"],
                                            cloudflare_account_id=ACCOUNT, cloudflare_api_token=TOKEN)
         campaign = Campaign.objects.create(business=business, public_id="c1", name="Fall", is_current=True)
         self.item = ContentItem.objects.create(campaign=campaign, public_id="p1", topic="Beginner classes", format="Post",
@@ -73,7 +73,9 @@ class PostImageTests(TestCase):
         self.assertTrue(sent.get_header("Content-type").startswith("multipart/form-data; boundary="))
         self.assertIn(b'name="width"\r\n\r\n1024', sent.data)
         self.assertIn(b'name="height"\r\n\r\n1280', sent.data)
-        self.assertIn(b"small local yoga studio", sent.data)
+        self.assertIn(b"Sunrise class by the window, inside a small independent yoga studio.", sent.data)  # scene first
+        self.assertIn(b"Mood: calm, friendly.", sent.data)  # brand voice sets the mood
+        self.assertIn(r.json()["business"]["imagePromptStyle"].encode(), sent.data)  # the app shows the exact prompt
         self.assertNotIn(b"Urbana", sent.data)  # the city gets painted onto clothing, so it stays out
         self.item.refresh_from_db()
         self.assertTrue(self.item.image_ai)
