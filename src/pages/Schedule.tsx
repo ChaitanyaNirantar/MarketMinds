@@ -210,16 +210,23 @@ export default function Schedule() {
               ))}
           </tbody>
         </table>
+        {posts.length === 0 && (
+          <p className="px-5 py-6 text-center text-sm text-slate-500">
+            Nothing scheduled yet. Approve posts on the Content page, then press <b>Schedule approved</b> below.
+          </p>
+        )}
         {failed.some((f) => !accounts[f.platform]) && (
           <p className="flex items-center gap-1.5 border-t border-dashed border-rose-200 bg-rose-50/60 px-5 py-3 text-xs text-rose-700">
-            <AlertTriangle className="h-3.5 w-3.5" /> Failed: token expired. Reconnect Facebook, then retry.
+            <AlertTriangle className="h-3.5 w-3.5" /> Some posts failed because the account isn't connected. Reconnect{' '}
+            {[...new Set(failed.filter((f) => !accounts[f.platform]).map((f) => f.platform))].join(' and ')}, then retry.
           </p>
         )}
       </Card>
 
       <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
         <span className="mr-auto text-xs text-slate-500">Exported rows are not marked published. Use export when an API connection is unavailable.</span>
-        <Button icon={<Download className="h-4 w-4" />} onClick={exportCsv}>
+        <Button icon={<Download className="h-4 w-4" />} onClick={exportCsv} disabled={!content.some((c) => c.status === 'Approved')}
+          title={content.some((c) => c.status === 'Approved') ? undefined : 'Approve posts first'}>
           Export approved
         </Button>
         <Button

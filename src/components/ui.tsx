@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { Facebook, Instagram, Linkedin, Layers } from 'lucide-react';
+import { Facebook, Globe, Instagram, Linkedin, Layers, Mail } from 'lucide-react';
 import type { Platform } from '../data/mock';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -114,9 +114,14 @@ const platformMeta: Record<Platform | 'All', { short: string; icon: ReactNode; c
   LinkedIn: { short: 'LI', icon: <Linkedin className="h-3 w-3" />, cls: 'bg-sky-50 text-sky-800 ring-sky-700/20' },
   All: { short: 'All', icon: <Layers className="h-3 w-3" />, cls: 'bg-slate-100 text-slate-700 ring-slate-500/20' },
 };
+// Results can also be recorded for channels that aren't social platforms (the Django report form offers these).
+const channelMeta: Record<string, { short: string; icon: ReactNode; cls: string }> = {
+  Email: { short: 'Email', icon: <Mail className="h-3 w-3" />, cls: 'bg-amber-50 text-amber-800 ring-amber-600/20' },
+  Website: { short: 'Web', icon: <Globe className="h-3 w-3" />, cls: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' },
+};
 
-export function PlatformTag({ platform, full }: { platform: Platform | 'All'; full?: boolean }) {
-  const m = platformMeta[platform];
+export function PlatformTag({ platform, full }: { platform: Platform | 'All' | string; full?: boolean }) {
+  const m = platformMeta[platform as Platform | 'All'] ?? channelMeta[platform] ?? { short: platform, icon: null, cls: platformMeta.All.cls };
   return (
     <span className={clsx('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset', m.cls)}>
       {m.icon}

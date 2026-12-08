@@ -7,7 +7,7 @@ import { Card, PageHeader, PlatformTag, Select, StatusChip, fmt } from '../compo
 import { useApp } from '../store/AppStore';
 
 export default function Analytics() {
-  const { results, weeklyMembers } = useApp();
+  const { results, weeklyMembers, campaign: current } = useApp();
   const [campaign, setCampaign] = useState('Fall Member Drive');
   const [range, setRange] = useState('Nov 1 – Nov 22');
   const isSample = results.some((r) => r.source === 'Sample');
@@ -136,7 +136,7 @@ export default function Analytics() {
         </table>
         <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
           <span>{best.channel} produced the most members with fewer impressions.</span>
-          <Link to="/campaigns/7/recommendation" className="font-medium text-brand-700 hover:underline">
+          <Link to={current ? `/campaigns/${current.id}/recommendation` : "/goals/new"} className="font-medium text-brand-700 hover:underline">
             See AI recommendation →
           </Link>
         </div>
