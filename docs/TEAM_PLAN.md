@@ -6,6 +6,8 @@
 
 **Team:** Prathamesh Mulay, Aagam Shah, Chaitanya Nirantar, Shivani.
 
+**Using an AI coding agent?** Point it at [AGENTS.md](../AGENTS.md) and your brief: [Aagam](briefs/aagam.md), [Chaitanya](briefs/chaitanya.md), [Shivani](briefs/shivani.md). They list the exact files, models, helpers and commands.
+
 Nobody needs Prathamesh or the Instagram account to finish their part. Instagram connect is optional; publishing stays simulated and is listed as a limitation.
 
 ## Already completed (Prathamesh)
@@ -85,7 +87,7 @@ Goal: close the TA's −3 and make Part 2 airtight with real server-rendered Dja
 |---|---|---|
 | C1 | New Django app `web` with `templates/web/base.html` (nav, messages, footer) and **template inheritance** (`{% extends %}`, `{% block %}`) plus reusable partials (`{% include "web/_post_card.html" %}`). | Every web page extends `base.html` |
 | C2 | **Public landing page** at `/`: startup name, problem, target users, value proposition, features, link into the app. | Loads without login |
-| C3 | **Login and logout** with Django's auth views and a `LoginView` template; `@login_required` on report pages; users only see their own business (`get_object_or_404(Campaign, pk=..., goal__business__user=request.user)`). | Another user's report URL returns 404 |
+| C3 | **Login and logout** with Django's auth views and a `LoginView` template; `@login_required` on report pages; users only see their own business (`get_object_or_404(Campaign, pk=..., business__user=request.user)`). | Another user's report URL returns 404 |
 | C4 | **Campaign report page** `/reports/campaigns/<id>/` with **model-driven URLs** (`Campaign.get_absolute_url()` used in templates): goal, accepted strategy with citations, posts, schedule and results, plus simple aggregate stats (`Sum`, `Count`). | Linked from a campaign list page `/reports/` |
 | C5 | **Django `ModelForm`** to record channel results (`ChannelResult`) on the report page, with `clean()` validation (no negatives, conversions ≤ clicks), error messages and a success message via `django.contrib.messages`. | Bad input shows field errors; good input saves and redirects |
 | C6 | **Admin polish:** register every model (`Strategy`, `SocialAccount`, `AIJob`, `KnowledgeChunk`, ...) with `list_display`, `list_filter`, `search_fields`. | Admin is demo-able |
@@ -101,7 +103,7 @@ Goal: prove the AI works with real measurements, give the product a data-export 
 | E1 | **`run_eval` management command** that runs at least 5 realistic tests against the Nexora documents and records input, expected behaviour, actual output, a 1–10 quality score (rubric written in the doc), and latency. Suggested tests: day-pass price lookup (retrieval), strategy for "100 guests in 30 days", post drafts for an accepted strategy, a question the documents can't answer (must ask for information, not invent), a request breaking the restrictions (no fake reviews or health claims). | Results table in `docs/RAG_EVALUATION.md` with real numbers |
 | E2 | **Failure analysis and improvement** (4.3, 4.4). Real before/after already exists: on Dec 7, Nexora strategies failed **4 out of 4** times (Groq rate limit, look-alike hyphens and "..."-joined quotes, document numbers in metrics). After commit `672f87c` (token cap, wait-and-retry, verbatim-excerpt quote check, dropping bad lines), they succeed. Re-run `run_eval` to show the after numbers. | Before → change → after table with evidence |
 | E3 | **CSV/JSON export** (data feature, 2.5): `/api/export/posts.csv` and `/api/export/results.csv` for the logged-in business, with tests. | Download works; another user's data never appears |
-| E4 | **`.gitignore`**: add `*.bin`, `*.safetensors`, `*.pt`, `*.gguf`; **remove** `start-marketminds.command` from it (the README tells people to run that file and it has no secrets). Check `git log` for committed secrets. | Clean repo, quick start works from a fresh clone |
+| E4 | **`.gitignore`**: add `*.bin`, `*.safetensors`, `*.pt`, `*.gguf` (`start-marketminds.command` is already tracked). Check `git log` for committed secrets. | Clean repo, quick start works from a fresh clone |
 | E5 | **README.md** for graders: startup name and problem, target users, value proposition and differentiation (vs. Canva, Buffer, ChatGPT: ours is grounded in the owner's own documents with citations, and judged by leads, not likes), main features, install, environment variables, database setup, run, how to use the AI, live URL, demo login. | A fresh clone works by following it |
 | E6 | **README_AI.md**: models (Groq `gpt-oss-120b`, `embeddinggemma`, FLUX.2 for images) and why (cost, latency, privacy), the full workflow (upload → chunk → embed → retrieve → generate → validate citations → owner approves), output handling, safety, limitations. | Matches the code |
 | E7 | **Deployment docs** using Aagam's notes: infrastructure, **cost comparison** (self-hosted Ollama on a VM vs hosted APIs: hardware, monthly cost, latency, maintenance, scalability, privacy), **10,000 daily users** scaling plan with stated assumptions, and security measures. | Section in README or `docs/DEPLOYMENT.md` |

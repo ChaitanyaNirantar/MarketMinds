@@ -18,4 +18,3 @@ backend/private_uploads/
 # local secrets and run logs
 marketminds.env
 logs/
-start-marketminds.command
