@@ -1,0 +1,26 @@
+{# One ContentItem. Use: {% include "web/_post_card.html" with post=item %} #}
+<article class="post-card">
+  <div class="post-meta">
+    <span class="tag">{{ post.platform }}</span>
+    <span class="muted small">Week {{ post.week }} · {{ post.format }}</span>
+    <span class="status status-{{ post.status|slugify }}">{{ post.status }}</span>
+  </div>
+  <h3 class="post-title">{{ post.topic }}</h3>
+  {% if post.caption %}
+    <p class="post-caption">{{ post.caption|linebreaksbr }}</p>
+  {% else %}
+    <p class="muted small">No caption yet.</p>
+  {% endif %}
+  {% if post.cta %}<p class="small"><strong>Call to action:</strong> {{ post.cta }}</p>{% endif %}
+  {% if post.hashtags %}<p class="hashtags small">{{ post.hashtags|join:" " }}</p>{% endif %}
+  {% if post.evidence %}
+    <details class="small">
+      <summary>Evidence ({{ post.evidence|length }})</summary>
+      <ul class="evidence">
+        {% for fact in post.evidence %}
+          {% include "web/_citation.html" with fact=fact %}
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+</article>

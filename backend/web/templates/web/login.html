@@ -1,0 +1,27 @@
+{% extends "web/base.html" %}
+{% block title %}Log in · MarketMinds{% endblock %}
+
+{% block content %}
+<div class="card login-card">
+  <h1>Log in</h1>
+  <p class="muted small">Use the same email and password as the MarketMinds app.</p>
+  {% if form.non_field_errors %}
+    <div class="form-errors">{{ form.non_field_errors }}</div>
+  {% endif %}
+  <form method="post" class="stacked" novalidate>
+    {% csrf_token %}
+    <p>
+      <label for="{{ form.username.id_for_label }}">Email</label>
+      {{ form.username }}
+      {{ form.username.errors }}
+    </p>
+    <p>
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }}
+      {{ form.password.errors }}
+    </p>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="button">Log in</button>
+  </form>
+</div>
+{% endblock %}

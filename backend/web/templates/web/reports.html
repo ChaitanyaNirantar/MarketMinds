@@ -1,0 +1,40 @@
+{% extends "web/base.html" %}
+{% block title %}Campaign reports · MarketMinds{% endblock %}
+
+{% block content %}
+<h1>Campaign reports</h1>
+<p class="muted">{{ business.name|default:"Your business" }}: every campaign, with its goal, posts and results.</p>
+
+{% if campaigns %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Campaign</th>
+          <th>Status</th>
+          <th>Dates</th>
+          <th class="num">Posts</th>
+          <th class="num">Leads</th>
+          <th class="num">Members</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for campaign in campaigns %}
+          <tr>
+            <td><a href="{{ campaign.get_absolute_url }}">{{ campaign.name }}</a>{% if campaign.is_current %} <span class="tag subtle">Current</span>{% endif %}</td>
+            <td><span class="status status-{{ campaign.status|slugify }}">{{ campaign.status }}</span></td>
+            <td>{{ campaign.date_range|default:"–" }}</td>
+            <td class="num">{{ campaign.post_count }}</td>
+            <td class="num">{{ campaign.total_leads|default_if_none:0 }}</td>
+            <td class="num">{{ campaign.total_members|default_if_none:0 }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty">
+    No campaigns yet. In the app, set a goal and accept a strategy; the campaign will appear here.
+  </div>
+{% endif %}
+{% endblock %}

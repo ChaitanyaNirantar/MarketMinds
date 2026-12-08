@@ -1,0 +1,7 @@
+{# One evidence item. AI items have claim/quote/citation_id; seeded demo items have kind/text/source. #}
+<li class="citation">
+  {% if fact.claim %}<span>{{ fact.claim }}</span>{% elif fact.text %}<span>{{ fact.text }}</span>{% endif %}
+  {% if fact.kind %}<span class="tag subtle">{{ fact.kind }}</span>{% endif %}
+  {% if fact.quote %}<blockquote>“{{ fact.quote }}”</blockquote>{% endif %}
+  {% if fact.source or fact.citation_id %}<span class="muted small">Source: {{ fact.source|default:fact.citation_id }}</span>{% endif %}
+</li>

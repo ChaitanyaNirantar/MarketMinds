@@ -1,0 +1,59 @@
+{% extends "web/base.html" %}
+{% load web_extras %}
+{% block title %}MarketMinds · AI marketing for small local businesses{% endblock %}
+
+{% block content %}
+{% app_url as the_app %}
+<section class="hero">
+  <span class="tag">MarketMinds</span>
+  <h1>Marketing plans grounded in your own documents, judged by leads and members.</h1>
+  <p class="lead">
+    Small local businesses don't have a marketing team. Generic AI tools give them generic posts,
+    made-up facts, and a dashboard full of likes that never turn into customers.
+  </p>
+  <div class="actions">
+    <a class="button" href="{{ the_app }}/login">Open the app</a>
+    <a class="button secondary" href="{% url 'web:reports' %}">View campaign reports</a>
+  </div>
+</section>
+
+<h2>Who it's for</h2>
+<div class="grid">
+  <div class="card">
+    <h3>Small local businesses</h3>
+    <p class="small">Coffee shops, gyms, studios and barbershops, like our test business Nexora Coffee Lab, run by an owner with no time for marketing.</p>
+  </div>
+  <div class="card">
+    <h3>One owner, one goal</h3>
+    <p class="small">"100 new members by March." MarketMinds turns that one goal into a campaign, then tells you whether it worked.</p>
+  </div>
+</div>
+
+<h2>Why MarketMinds is different</h2>
+<div class="grid">
+  <div class="card">
+    <h3>Grounded, with citations</h3>
+    <p class="small">Upload your menu, price list or past results. Every fact in a strategy or post quotes your own documents word for word, and the server rejects answers that don't.</p>
+  </div>
+  <div class="card">
+    <h3>Judged by leads, not likes</h3>
+    <p class="small">Results are measured in leads and new members per channel, so the next recommendation is based on what actually brought customers in.</p>
+  </div>
+  <div class="card">
+    <h3>You approve everything</h3>
+    <p class="small">The AI drafts; you decide. Nothing is scheduled or published without your sign-off.</p>
+  </div>
+</div>
+
+<h2>Main features</h2>
+<div class="card">
+  <ol>
+    <li><strong>Knowledge base:</strong> upload documents; they are indexed privately for search.</li>
+    <li><strong>Goal to strategy:</strong> set a goal and get strategy ideas, each backed by quoted evidence.</li>
+    <li><strong>Campaign and posts:</strong> AI-drafted posts with captions, hashtags and optional AI images.</li>
+    <li><strong>Approve and schedule:</strong> review, edit, approve and put posts on a calendar.</li>
+    <li><strong>Results and recommendation:</strong> record results per channel and get a next step based on them.</li>
+    <li><strong>Reports:</strong> a printable campaign report on this site, with results you can update.</li>
+  </ol>
+</div>
+{% endblock %}

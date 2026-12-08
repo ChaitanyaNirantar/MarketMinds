@@ -1,0 +1,49 @@
+{% load static web_extras %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}MarketMinds{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'web/site.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="{% url 'web:landing' %}"><span class="logo">M</span> MarketMinds</a>
+      <nav class="nav" aria-label="Main">
+        <a href="{% url 'web:landing' %}">Home</a>
+        <a href="{% url 'web:reports' %}">Reports</a>
+        {% if user.is_staff %}<a href="{% url 'admin:index' %}">Admin</a>{% endif %}
+        {% if user.is_authenticated %}
+          <span class="muted small">{{ user.email|default:user.username }}</span>
+          {# Django 5's LogoutView only accepts POST. #}
+          <form method="post" action="{% url 'web:logout' %}" class="inline">
+            {% csrf_token %}
+            <button type="submit" class="link-button">Log out</button>
+          </form>
+        {% else %}
+          <a class="button small" href="{% url 'web:login' %}">Log in</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap main">
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li class="message {{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      MarketMinds: marketing plans grounded in your own documents, judged by leads and members.
+      <a href="{% app_url %}/login">Open the app</a>
+    </div>
+  </footer>
+</body>
+</html>
