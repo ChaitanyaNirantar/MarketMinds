@@ -347,11 +347,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       },
       accountNames,
       imageKeySet,
+      // The image panel shows these errors next to the key form, so they skip the page-wide banner
+      // (going through run() showed the same message twice).
       saveImageKey: async (account_id, api_token) => {
-        await run(() => api('/business/image-key', { method: 'PUT', body: { account_id, api_token } }));
+        apply(await api<Workspace>('/business/image-key', { method: 'PUT', body: { account_id, api_token } }));
       },
       removeImageKey: async () => {
-        await run(() => api('/business/image-key', { method: 'DELETE' }));
+        apply(await api<Workspace>('/business/image-key', { method: 'DELETE' }));
       },
       connectInstagram: async () => {
         try {

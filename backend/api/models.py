@@ -125,6 +125,11 @@ class Campaign(models.Model):
     class Meta:
         unique_together = ("business", "public_id")
 
+    def get_absolute_url(self):
+        from django.urls import reverse
+
+        return reverse("web:campaign_report", args=[self.pk])
+
 
 class Phase(models.Model):
     campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name="phases")

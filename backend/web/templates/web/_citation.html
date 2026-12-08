@@ -1,0 +1,8 @@
+{# One evidence item. AI items have claim/quote/citation_id; seeded demo items have kind/text/source. #}
+<li class="citation">
+  {% if fact.claim %}<span>{{ fact.claim }}</span>{% elif fact.text %}<span>{{ fact.text }}</span>{% endif %}
+  {% if fact.kind %}<span class="tag subtle">{{ fact.kind }}</span>{% endif %}
+  {% if fact.quote %}<blockquote>“{{ fact.quote }}”</blockquote>{% endif %}
+  {# No "|default:fact.citation_id": a missing key in a filter argument raises instead of rendering empty. #}
+  {% if fact.source %}<span class="muted small">Source: {{ fact.source }}</span>{% elif fact.citation_id %}<span class="muted small">Source: {{ fact.citation_id }}</span>{% endif %}
+</li>

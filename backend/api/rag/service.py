@@ -39,7 +39,7 @@ def snapshot(job):
     b = Business.objects.get(pk=job.business_id)
     goal = b.goals.get(pk=job.goal_id)
     data = {
-        "business": {"name": b.name, "description": b.description, "audience": b.audience_who, "pains": b.audience_pains, "voice": b.brand_voices, "location": b.location},
+        "business": {"name": b.name, "industry": b.industry, "description": b.description, "audience": b.audience_who, "pains": b.audience_pains, "voice": b.brand_voices, "location": b.location},
         "products": list(b.products.order_by("pk").values("name", "description", "price")),
         "goal": {"id": goal.public_id, "text": goal.text, "outcome": goal.outcome, "target": goal.target,
                  "budget": goal.budget, "deadline": goal.deadline.isoformat() if goal.deadline else None, "channels": goal.channels},

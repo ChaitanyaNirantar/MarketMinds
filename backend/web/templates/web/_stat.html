@@ -1,0 +1,5 @@
+{# A labelled number. Use: {% include "web/_stat.html" with label="Leads" value=totals.leads %} #}
+<div class="stat">
+  <div class="stat-value">{{ value|default_if_none:"0" }}</div>
+  <div class="stat-label">{{ label }}</div>
+</div>

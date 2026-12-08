@@ -1,0 +1,136 @@
+{% extends "web/base.html" %}
+{% block title %}{{ campaign.name }} · Report · MarketMinds{% endblock %}
+
+{% block content %}
+<p class="small"><a href="{% url 'web:reports' %}">← All reports</a></p>
+<h1>{{ campaign.name }}</h1>
+<p class="muted">
+  <span class="status status-{{ campaign.status|slugify }}">{{ campaign.status }}</span>
+  {% if campaign.date_range %} · {{ campaign.date_range }}{% endif %}
+  {% if campaign.objective %} · Objective: {{ campaign.objective }}{% endif %}
+</p>
+
+<div class="stats">
+  {% include "web/_stat.html" with label="Impressions" value=totals.impressions %}
+  {% include "web/_stat.html" with label="Clicks" value=totals.clicks %}
+  {% include "web/_stat.html" with label="Leads" value=totals.leads %}
+  {% include "web/_stat.html" with label="Members" value=totals.members %}
+  {% include "web/_stat.html" with label="Posts" value=post_total %}
+</div>
+
+<h2>Goal</h2>
+{% if goal %}
+  <div class="card">
+    <p><strong>{{ goal.text }}</strong></p>
+    <p class="small muted">
+      Target: {{ goal.target }} {{ goal.outcome|lower }}
+      {% if goal.deadline %} by {{ goal.deadline|date:"M j, Y" }}{% endif %}
+      {% if goal.budget %} · Budget ${{ goal.budget }}{% endif %}
+      {% if goal.channels %} · Channels: {{ goal.channels|join:", " }}{% endif %}
+    </p>
+  </div>
+{% else %}
+  <div class="empty">This campaign isn't linked to a goal.</div>
+{% endif %}
+
+<h2>Accepted strategy</h2>
+{% if strategy %}
+  <div class="card">
+    <h3>{{ strategy.title|default:"Strategy" }} <span class="status">{{ strategy.status }}</span></h3>
+    {% if strategy.audience %}<p class="small"><strong>Audience:</strong> {{ strategy.audience }}</p>{% endif %}
+    {% if strategy.messages %}
+      <p class="small"><strong>Actions:</strong></p>
+      <ul class="small">{% for m in strategy.messages %}<li>{{ m }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if strategy.conversion_note %}<p class="small"><strong>Why:</strong> {{ strategy.conversion_note }}</p>{% endif %}
+    <p class="small"><strong>Citations from your documents</strong></p>
+    {% if strategy.evidence %}
+      <ul class="evidence small">
+        {% for fact in strategy.evidence %}{% include "web/_citation.html" with fact=fact %}{% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted small">No citations stored (they are cleared when a source document is removed).</p>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="empty">No strategy accepted for this campaign's goal yet.</div>
+{% endif %}
+
+<h2>Posts</h2>
+{% if status_counts %}
+  <p class="small muted">
+    {% for row in status_counts %}{{ row.status }}: {{ row.n }}{% if not forloop.last %} · {% endif %}{% endfor %}
+  </p>
+{% endif %}
+{% if posts %}
+  <div class="posts">
+    {% for item in posts %}{% include "web/_post_card.html" with post=item %}{% endfor %}
+  </div>
+{% else %}
+  <div class="empty">No posts drafted for this campaign yet.</div>
+{% endif %}
+
+<h2>Schedule</h2>
+{% if scheduled %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Time</th><th>Post</th><th>Platform</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for s in scheduled %}
+          <tr>
+            <td>{{ s.scheduled_on|date:"D, M j" }}</td>
+            <td>{{ s.time }}</td>
+            <td>{{ s.title }}</td>
+            <td>{{ s.platform }}</td>
+            <td><span class="status status-{{ s.status|slugify }}">{{ s.status }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty">Nothing scheduled yet.</div>
+{% endif %}
+
+<h2>Results by channel</h2>
+{% if results %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Channel</th><th class="num">Impressions</th><th class="num">Clicks</th><th class="num">Leads</th><th class="num">Members</th><th>Source</th></tr>
+      </thead>
+      <tbody>
+        {% for r in results %}
+          <tr>
+            <td>{{ r.channel }}</td>
+            <td class="num">{{ r.impressions }}</td>
+            <td class="num">{{ r.clicks }}</td>
+            <td class="num">{{ r.leads }}</td>
+            <td class="num">{{ r.members }}</td>
+            <td><span class="tag subtle">{{ r.source }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty">No results recorded yet. Add the first channel below.</div>
+{% endif %}
+
+<div class="card" style="margin-top:1rem" id="record">
+  <h3>Record results for a channel</h3>
+  <p class="small muted">Saving a channel that already has results replaces its numbers. Saved rows are labelled "Typed".</p>
+  {% if form.non_field_errors %}<div class="form-errors small">{{ form.non_field_errors }}</div>{% endif %}
+  <form method="post" action="{{ campaign.get_absolute_url }}#record" class="grid-form" novalidate>
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="field"><label>&nbsp;</label><button type="submit" class="button">Save results</button></div>
+  </form>
+</div>
+{% endblock %}
