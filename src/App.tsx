@@ -8,6 +8,7 @@ import StrategyReview from './pages/StrategyReview';
 import CampaignPlan from './pages/CampaignPlan';
 import ContentApproval from './pages/ContentApproval';
 import Schedule from './pages/Schedule';
+import Settings from './pages/Settings';
 import Results from './pages/Results';
 import Dashboard from './pages/Dashboard';
 import Analytics from './pages/Analytics';
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="/campaigns/:campaignId/analytics" element={<Analytics />} />
           <Route path="/campaigns/:campaignId/recommendation" element={<Recommendation />} />
           <Route path="/schedule" element={<Schedule />} />
+          <Route path="/settings" element={<Settings />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />

@@ -4,6 +4,8 @@ import time
 from datetime import date, timedelta
 
 from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -72,8 +74,10 @@ def signup(request):
     name = (request.data.get("name") or "").strip()
     if not email or "@" not in email:
         return Response({"detail": "Enter a valid email address."}, status=400)
-    if len(password) < 8:
-        return Response({"detail": "Use at least 8 characters."}, status=400)
+    try:
+        validate_password(password, User(username=email, email=email))
+    except ValidationError as exc:
+        return Response({"detail": " ".join(exc.messages)}, status=400)
     if not name:
         return Response({"detail": "Enter your business name."}, status=400)
     if User.objects.filter(username=email).exists():

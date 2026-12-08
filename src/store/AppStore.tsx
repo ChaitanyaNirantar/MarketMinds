@@ -90,7 +90,11 @@ interface AppState {
   signedIn: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, name: string) => Promise<void>;
-  signOut: () => void;
+  signOut: () => Promise<void>;
+  email: string;
+  changeEmail: (email: string, currentPassword: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  deleteAccount: (currentPassword: string) => Promise<void>;
 
   business: BusinessProfile;
   products: Product[];
@@ -152,6 +156,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(false);
+  const [email, setEmail] = useState('');
   const [goal, setGoalState] = useState<GoalDraft>(defaultGoal);
   const [strategyStatus, setStrategyStatusState] = useState<StrategyStatus>('Draft');
   const [sources, setSources] = useState<Source[]>([]);
@@ -193,6 +198,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setAccounts({ ...emptyAccounts, ...ws.accounts });
     setAccountNames(ws.accountNames ?? {});
     setImageKeySet(!!ws.imageKeySet);
+    setEmail(ws.user?.email ?? '');
     setPosts(ws.posts);
     setResultsState(ws.results);
     setWebsiteOutcomes(ws.websiteOutcomes);
@@ -268,7 +274,22 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         apply(res.workspace);
         setSignedIn(true);
       },
-      signOut: () => {
+      signOut: async () => {
+        await api('/auth/logout', { method: 'POST', body: {} }).catch(() => undefined); // revoke on the server; leave anyway if offline
+        setToken(null);
+        setSignedIn(false);
+      },
+      email,
+      changeEmail: async (newEmail, currentPassword) => {
+        const res = await api<{ email: string }>('/account/email', { body: { email: newEmail, current_password: currentPassword } });
+        setEmail(res.email);
+      },
+      changePassword: async (currentPassword, newPassword) => {
+        const res = await api<{ token: string }>('/account/password', { body: { current_password: currentPassword, new_password: newPassword } });
+        setToken(res.token);
+      },
+      deleteAccount: async (currentPassword) => {
+        await api('/account/delete', { body: { current_password: currentPassword } });
         setToken(null);
         setSignedIn(false);
       },
@@ -375,6 +396,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       ready,
       apiError,
       signedIn,
+      email,
       business,
       products,
       goal,

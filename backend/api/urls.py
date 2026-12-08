@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, rag_views
+from . import account, views, rag_views
 
 urlpatterns = [
     path("campaigns/<str:campaign_id>/plan", rag_views.campaign_plan),
@@ -12,6 +12,10 @@ urlpatterns = [
     path("health", views.health),
     path("auth/login", views.login),
     path("auth/signup", views.signup),
+    path("auth/logout", account.logout),
+    path("account/email", account.change_email),
+    path("account/password", account.change_password),
+    path("account/delete", account.delete_account),
     path("seed", views.seed),
     path("workspace", views.workspace),
     path("business", views.save_business),

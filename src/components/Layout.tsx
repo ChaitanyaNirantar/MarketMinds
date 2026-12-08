@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
+  Settings,
 } from 'lucide-react';
 import { useApp } from '../store/AppStore';
 
@@ -29,6 +30,7 @@ const nav = [
   { label: 'Content', to: '/campaigns/7/content', icon: CheckCircle2, match: (p: string) => p.endsWith('/content') },
   { label: 'Schedule', to: '/schedule', icon: CalendarClock, match: (p: string) => p.startsWith('/schedule') },
   { label: 'Analytics', to: '/campaigns/7/analytics', icon: BarChart3, match: (p: string) => p.endsWith('/analytics') },
+  { label: 'Account settings', to: '/settings', icon: Settings, match: (p: string) => p.startsWith('/settings') },
 ];
 
 export function Logo({ className }: { className?: string }) {
@@ -79,8 +81,8 @@ export default function Layout() {
           </button>
           <button
             title="Log out"
-            onClick={() => {
-              signOut();
+            onClick={async () => {
+              await signOut();
               navigate('/login');
             }}
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
@@ -93,6 +95,7 @@ export default function Layout() {
       <nav aria-label="Mobile navigation" className="flex gap-4 overflow-x-auto border-b bg-white px-4 py-3 text-sm md:hidden">
         <Link to="/dashboard">Dashboard</Link><Link to="/knowledge">Documents</Link><Link to="/goals/new">Goals</Link>
         {campaign && <Link to={`/campaigns/${campaign.id}`}>Campaign</Link>}
+        <Link to="/settings">Settings</Link>
       </nav>
       <div className="flex flex-1">
         <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white md:block">
