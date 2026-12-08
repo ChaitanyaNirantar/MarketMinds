@@ -79,7 +79,7 @@ blockquote { margin: .25rem 0; padding-left: .75rem; border-left: 3px solid var(
 
 .empty { background: #fff; border: 1px dashed var(--line); border-radius: .75rem; padding: 1.25rem; color: var(--muted); }
 
-form.stacked p, form.grid-form p { margin: 0 0 .75rem; }
+form .field { margin: 0 0 .75rem; }
 form label { display: block; font-weight: 600; font-size: .85rem; margin-bottom: .25rem; }
 form input, form select { width: 100%; padding: .5rem .65rem; border: 1px solid var(--line); border-radius: .5rem; font: inherit; background: #fff; }
 .grid-form { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); align-items: start; }

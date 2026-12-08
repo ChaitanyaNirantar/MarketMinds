@@ -124,13 +124,13 @@
   <form method="post" action="{{ campaign.get_absolute_url }}#record" class="grid-form" novalidate>
     {% csrf_token %}
     {% for field in form %}
-      <p>
+      <div class="field">
         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
         {{ field }}
         {{ field.errors }}
-      </p>
+      </div>
     {% endfor %}
-    <p><label>&nbsp;</label><button type="submit" class="button">Save results</button></p>
+    <div class="field"><label>&nbsp;</label><button type="submit" class="button">Save results</button></div>
   </form>
 </div>
 {% endblock %}

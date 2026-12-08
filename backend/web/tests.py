@@ -67,6 +67,17 @@ class WebPagesTests(TestCase):
         self.assertContains(r, "Come work from Nexora.")  # post card partial
         self.assertEqual(r.context["totals"], {"impressions": 1000, "clicks": 50, "leads": 10, "members": 4})
 
+    def test_demo_style_citations_render(self):
+        # seed_demo stores evidence as kind/text/source (no claim, quote or citation_id).
+        strategy = self.campaign.goal.strategy
+        strategy.evidence = [{"kind": "Fact", "text": "62% of members joined as beginners.", "source": "member-survey.pdf"}]
+        strategy.save()
+        self.login()
+        r = self.client.get(self.url)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "62% of members joined as beginners.")
+        self.assertContains(r, "Source: member-survey.pdf")
+
     def test_other_users_report_is_404(self):
         stranger = User.objects.create_user(username="other@shop.test", password="testing-password")
         Business.objects.create(user=stranger, name="Other")
