@@ -8,10 +8,12 @@ import StrategyReview from './pages/StrategyReview';
 import CampaignPlan from './pages/CampaignPlan';
 import ContentApproval from './pages/ContentApproval';
 import Schedule from './pages/Schedule';
+import Settings from './pages/Settings';
 import Results from './pages/Results';
 import Dashboard from './pages/Dashboard';
 import Analytics from './pages/Analytics';
 import Recommendation from './pages/Recommendation';
+import PostDrafts from './pages/PostDrafts';
 import { useApp } from './store/AppStore';
 
 function RequireAuth() {
@@ -35,11 +37,13 @@ export default function App() {
           <Route path="/goals/new" element={<GoalEntry />} />
           <Route path="/goals/:goalId/strategy" element={<StrategyReview />} />
           <Route path="/campaigns/:campaignId" element={<CampaignPlan />} />
+          <Route path="/campaigns/:campaignId/drafts" element={<PostDrafts />} />
           <Route path="/campaigns/:campaignId/content" element={<ContentApproval />} />
           <Route path="/campaigns/:campaignId/results" element={<Results />} />
           <Route path="/campaigns/:campaignId/analytics" element={<Analytics />} />
           <Route path="/campaigns/:campaignId/recommendation" element={<Recommendation />} />
           <Route path="/schedule" element={<Schedule />} />
+          <Route path="/settings" element={<Settings />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />

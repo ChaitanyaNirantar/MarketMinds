@@ -115,7 +115,7 @@ export default function Login() {
           <form className="mt-6 space-y-4" onSubmit={submit} noValidate>
             {tab === 'signup' && (
               <Field label="Business name" error={touched.name ? errors.name : ''}>
-                <input className="input" value={name} placeholder="Iron Peak Fitness" onChange={(e) => setName(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, name: true }))} />
+                <input className="input" value={name} placeholder="e.g. Northside Barber Co." onChange={(e) => setName(e.target.value)} onBlur={() => setTouched((t) => ({ ...t, name: true }))} />
               </Field>
             )}
             <Field label="Email" error={touched.email ? errors.email : ''}>
@@ -162,9 +162,7 @@ export default function Login() {
             </button>
           )}
 
-          <div className="mt-4 text-center">
-            <button className="text-sm text-slate-500 underline-offset-2 hover:text-slate-700 hover:underline">Forgot password?</button>
-          </div>
+          <p className="mt-4 text-center text-xs text-slate-500">Forgot your password? Email resets are not available yet; contact the MarketMinds team to reset it.</p>
           <p className="mt-2 text-center text-xs text-slate-400">Local Django demo: you@business.com / password123</p>
           <p className="mt-10 text-center text-xs text-slate-400">
             By continuing you agree to the{' '}

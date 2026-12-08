@@ -2,29 +2,15 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, Loader2, Package, History, Sparkles } from 'lucide-react';
 import { Button, Card, Field, PageHeader, PlatformTag, StatusChip } from '../components/ui';
-import { goalExamples, PLATFORMS, type Platform } from '../data/mock';
+import { PLATFORMS, wordsFor, type GoalWords, type Platform } from '../data/mock';
 import { useApp, type GoalDraft } from '../store/AppStore';
 
-const outcomes = ['Memberships', 'Class bookings', 'Trial signups', 'Email subscribers', 'Repeat members', 'Program awareness'];
-
 /** Convenience parsing only; users confirm these fields before submitting. */
-function interpret(text: string, prev: GoalDraft): GoalDraft {
+function interpret(text: string, prev: GoalDraft, words: GoalWords): GoalDraft {
   const t = text.toLowerCase();
   const targets = [...t.matchAll(/(\d[\d,]*)(\s*days?)?/g)].filter((m) => !m[2]).map((m) => Number(m[1].replace(/,/g, '')));
   const days = t.match(/(\d+)\s*days?/);
-  const outcome = /member/.test(t)
-    ? t.includes('repeat')
-      ? 'Repeat members'
-      : 'Memberships'
-    : /book/.test(t)
-      ? 'Class bookings'
-      : /email|list/.test(t)
-        ? 'Email subscribers'
-        : /trial/.test(t)
-          ? 'Trial signups'
-          : /promote|program/.test(t)
-            ? 'Program awareness'
-            : prev.outcome;
+  const outcome = words.outcomes.find(([, re]) => re.test(t))?.[0] ?? prev.outcome;
   let deadline = prev.deadline;
   if (days) {
     const d = new Date();
@@ -35,7 +21,9 @@ function interpret(text: string, prev: GoalDraft): GoalDraft {
 }
 
 export default function GoalEntry() {
-  const { goal, setGoal, sources, notify, products, previousGoals, generateStrategy } = useApp();
+  const { goal, setGoal, sources, notify, products, previousGoals, generateStrategy, business } = useApp();
+  const words = wordsFor(business.industry);
+  const outcomes = words.outcomes.map(([label]) => label);
   const [draft, setDraft] = useState<GoalDraft>(goal);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
@@ -43,7 +31,7 @@ export default function GoalEntry() {
 
   useEffect(() => setDraft(goal), [goal]);
 
-  const update = (text: string) => setDraft((d) => interpret(text, { ...d, text }));
+  const update = (text: string) => setDraft((d) => interpret(text, { ...d, text }, words));
   const toggle = (p: Platform) =>
     setDraft((d) => ({ ...d, channels: d.channels.includes(p) ? d.channels.filter((c) => c !== p) : [...d.channels, p] }));
 
@@ -73,11 +61,11 @@ export default function GoalEntry() {
           onChange={(e) => update(e.target.value)}
           aria-label="Your goal"
           className="w-full resize-none rounded-xl border-2 border-slate-200 bg-slate-50/50 px-5 py-4 text-xl font-medium leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none"
-          placeholder="e.g. I want to generate 100 new memberships in the next 30 days."
+          placeholder={words.placeholder}
         />
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-slate-500">Try:</span>
-          {goalExamples.map((ex) => (
+          {words.examples.map((ex) => (
             <button key={ex} onClick={() => update(ex)} className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700">
               {ex}
             </button>
@@ -91,7 +79,7 @@ export default function GoalEntry() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Outcome">
               <select className="input" value={draft.outcome} onChange={(e) => setDraft({ ...draft, outcome: e.target.value })}>
-                {outcomes.map((o) => (
+                {(outcomes.includes(draft.outcome) ? outcomes : [draft.outcome, ...outcomes]).map((o) => (
                   <option key={o}>{o}</option>
                 ))}
               </select>

@@ -14,3 +14,7 @@ __pycache__/
 backend/private_uploads/
 .env
 *.sqlite3
+
+# local secrets and run logs
+marketminds.env
+logs/

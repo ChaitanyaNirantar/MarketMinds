@@ -1,8 +1,9 @@
 """Idempotent demo workspace for Iron Peak Fitness (the wireframe example)."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
 from .models import (
@@ -185,18 +186,20 @@ def seed_demo(reset=True):
 
     SocialAccount.objects.bulk_create([
         SocialAccount(business=business, platform="LinkedIn", connected=True),
-        SocialAccount(business=business, platform="Instagram", connected=True),
+        SocialAccount(business=business, platform="Instagram", connected=False),  # real connect only, via Instagram login
         SocialAccount(business=business, platform="Facebook", connected=False),
     ])
 
+    today = timezone.localdate()
+    on = lambda days: today + timedelta(days=days)  # demo posts stay around "now", whenever the demo is seeded
     ScheduledPost.objects.bulk_create([
-        ScheduledPost(business=business, public_id="sp1", title="Meet your coaches", platform="Instagram", day=0, time="9:00 AM", date="Nov 2", status="Scheduled"),
-        ScheduledPost(business=business, public_id="sp2", title="Why coached training works", platform="LinkedIn", day=1, time="9:00 AM", date="Nov 3", status="Scheduled"),
-        ScheduledPost(business=business, public_id="sp3", title="Lifting for runners", platform="Facebook", day=2, time="9:00 AM", date="Nov 4", status="Scheduled"),
-        ScheduledPost(business=business, public_id="sp4", title="Myths about lifting", platform="Instagram", day=3, time="9:00 AM", date="Nov 5", status="Published"),
-        ScheduledPost(business=business, public_id="sp5", title="What a class looks like", platform="Facebook", day=4, time="9:00 AM", date="Nov 6", status="Failed",
+        ScheduledPost(business=business, public_id="sp1", title="Meet your coaches", platform="Instagram", scheduled_on=on(1), time="9:00 AM", status="Scheduled"),
+        ScheduledPost(business=business, public_id="sp2", title="Why coached training works", platform="LinkedIn", scheduled_on=on(2), time="9:00 AM", status="Scheduled"),
+        ScheduledPost(business=business, public_id="sp3", title="Lifting for runners", platform="Facebook", scheduled_on=on(3), time="9:00 AM", status="Scheduled"),
+        ScheduledPost(business=business, public_id="sp4", title="Myths about lifting", platform="Instagram", scheduled_on=on(-2), time="9:00 AM", status="Published"),
+        ScheduledPost(business=business, public_id="sp5", title="What a class looks like", platform="Facebook", scheduled_on=on(-1), time="9:00 AM", status="Failed",
                       error="Token expired. Reconnect Facebook, then retry."),
-        ScheduledPost(business=business, public_id="sp6", title="Member story: Dana", platform="Instagram", day=5, time="9:00 AM", date="Nov 7", status="Scheduled"),
+        ScheduledPost(business=business, public_id="sp6", title="Member story: Dana", platform="Instagram", scheduled_on=on(5), time="9:00 AM", status="Scheduled"),
     ])
 
     ChannelResult.objects.bulk_create([

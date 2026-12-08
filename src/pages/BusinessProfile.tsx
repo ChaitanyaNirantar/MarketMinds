@@ -218,7 +218,7 @@ function VoicePicker({ voices, toggle, large }: { voices: string[]; toggle: (v: 
       {large && (
         <div className="mt-5 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
           <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Sample in this voice</div>
-          “New to lifting? You are exactly who we built Iron Peak for. Our coaches guide every rep — come try a free intro class.”
+          “First visit? You will be greeted by name next time. Come see us this week — we will take good care of you.”
         </div>
       )}
     </div>

@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 from pypdf import PdfWriter
@@ -244,6 +244,16 @@ class RAGTests(TestCase):
         with self.assertRaisesRegex(ValueError, "numeric success"):
             validate_answer(json.dumps(raw), [{"citation_id": "S1", "text": BRIEF}], {"goal": {"target": 20}})
 
+    def test_unverifiable_lines_are_dropped_but_good_ideas_kept(self):
+        raw = json.loads(answer([{"citation_id": "S1"}]))
+        idea = raw["ideas"][0]
+        idea["success_metrics"] = ["Achieve a 99% engagement rate", "Introductory bookings"]
+        idea["supporting_facts"].append({"claim": "Classes cost $5.", "citation_id": "S1", "quote": "Classes cost $5."})
+        result = validate_answer(json.dumps(raw), [{"citation_id": "S1", "text": BRIEF}], {"goal": {"target": 20}})
+        kept = result["ideas"][0]
+        self.assertEqual(kept["success_metrics"], ["Introductory bookings"])
+        self.assertEqual([f["quote"] for f in kept["supporting_facts"]], [idea["supporting_facts"][0]["quote"]])
+
     def test_deletion_during_inference_cannot_restore_private_evidence(self):
         source = self.indexed(); job = self.queued()
         def delete_then_respond(messages, schema, **kwargs):
@@ -283,3 +293,13 @@ class RAGTests(TestCase):
         raw["observations"][0]["value"] = 400
         with self.assertRaisesRegex(ValueError, "Performance observations"):
             validate_answer(json.dumps(raw), evidence, context, recommendation=True)
+
+
+class QuoteMatchTests(SimpleTestCase):
+    def test_lookalike_characters_and_verbatim_excerpts_pass_inventions_fail(self):
+        from api.rag.schemas import quoted_in
+        passage = "Brand voice: Friendly, calm and clear. Short sentences. They care about strong Wi-Fi, power outlets."
+        self.assertTrue(quoted_in("Brand voice: Friendly, calm and clear... Short sentences.", passage))
+        self.assertTrue(quoted_in("strong Wi‑Fi, power outlets", passage))
+        self.assertFalse(quoted_in("Friendly ... cheapest in town", passage))
+        self.assertFalse(quoted_in("...", passage))

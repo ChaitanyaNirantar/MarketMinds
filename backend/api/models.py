@@ -7,6 +7,10 @@ def private_document_path(instance, filename):
     return f"knowledge/{instance.business_id}/{uuid.uuid4().hex}"
 
 
+def post_image_path(instance, filename):
+    return f"post_images/{instance.campaign_id}/{uuid.uuid4().hex}.{filename.rsplit('.', 1)[-1]}"
+
+
 class Business(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="business")
     name = models.CharField(max_length=200, blank=True)
@@ -18,6 +22,10 @@ class Business(models.Model):
     audience_radius = models.CharField(max_length=80, blank=True)
     audience_pains = models.TextField(blank=True)
     brand_voices = models.JSONField(default=list, blank=True)
+    # The owner's own Cloudflare Workers AI key for post photos. Never sent back to the browser.
+    # shortcut: token stored unencrypted in local SQLite; encrypt at rest before any shared deployment.
+    cloudflare_account_id = models.CharField(max_length=64, blank=True)
+    cloudflare_api_token = models.CharField(max_length=200, blank=True)
 
     def __str__(self):
         return self.name or self.user.username
@@ -138,6 +146,14 @@ class ContentItem(models.Model):
     caption = models.TextField(blank=True)
     cta = models.CharField(max_length=200, blank=True)
     grounding = models.JSONField(default=list, blank=True)
+    # AI-drafted posts keep their cited evidence so the owner can verify before approving.
+    hashtags = models.JSONField(default=list, blank=True)
+    image_idea = models.CharField(max_length=300, blank=True)
+    evidence = models.JSONField(default=list, blank=True)
+    generation_id = models.CharField(max_length=40, blank=True)
+    # Served only through a signed link (see post_images.py); never a public MEDIA_URL.
+    image = models.FileField(upload_to=post_image_path, blank=True)
+    image_ai = models.BooleanField(default=False)  # shown as "AI-generated" so owners can label it on Instagram
 
     class Meta:
         unique_together = ("campaign", "public_id")
@@ -147,6 +163,12 @@ class SocialAccount(models.Model):
     business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="accounts")
     platform = models.CharField(max_length=40)
     connected = models.BooleanField(default=False)
+    # Filled only by a real OAuth connect (Instagram today). Never sent to the browser.
+    external_id = models.CharField(max_length=64, blank=True)
+    username = models.CharField(max_length=100, blank=True)
+    # shortcut: token stored unencrypted in local SQLite; encrypt at rest before any shared deployment.
+    access_token = models.TextField(blank=True)
+    token_expires_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ("business", "platform")
@@ -157,9 +179,8 @@ class ScheduledPost(models.Model):
     public_id = models.CharField(max_length=40)
     title = models.CharField(max_length=200)
     platform = models.CharField(max_length=40)
-    day = models.IntegerField(default=0)
+    scheduled_on = models.DateField()
     time = models.CharField(max_length=20, default="9:00 AM")
-    date = models.CharField(max_length=20, blank=True)
     status = models.CharField(max_length=20, default="Scheduled")
     error = models.TextField(blank=True)
 
@@ -221,7 +242,7 @@ class AIJob(models.Model):
     source = models.ForeignKey(KnowledgeSource, null=True, blank=True, on_delete=models.CASCADE)
     goal = models.ForeignKey(Goal, null=True, blank=True, on_delete=models.CASCADE)
     campaign = models.ForeignKey(Campaign, null=True, blank=True, on_delete=models.SET_NULL)
-    kind = models.CharField(max_length=20, choices=[("index", "Index"), ("strategy", "Strategy"), ("recommendation", "Recommendation")])
+    kind = models.CharField(max_length=20, choices=[("index", "Index"), ("strategy", "Strategy"), ("recommendation", "Recommendation"), ("content", "Content")])
     status = models.CharField(max_length=30, default="queued")
     stage = models.CharField(max_length=80, default="Queued; start the AI worker")
     error = models.CharField(max_length=300, blank=True)

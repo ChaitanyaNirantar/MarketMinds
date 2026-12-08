@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, rag_views
+from . import account, views, rag_views
 
 urlpatterns = [
     path("campaigns/<str:campaign_id>/plan", rag_views.campaign_plan),
@@ -8,12 +8,18 @@ urlpatterns = [
     path("ai/generations", rag_views.generations),
     path("ai/generations/<uuid:job_id>", rag_views.generation_detail),
     path("ai/generations/<uuid:job_id>/accept", rag_views.accept_generation),
+    path("ai/generations/<uuid:job_id>/accept-posts", rag_views.accept_posts),
     path("health", views.health),
     path("auth/login", views.login),
     path("auth/signup", views.signup),
+    path("auth/logout", account.logout),
+    path("account/email", account.change_email),
+    path("account/password", account.change_password),
+    path("account/delete", account.delete_account),
     path("seed", views.seed),
     path("workspace", views.workspace),
     path("business", views.save_business),
+    path("business/image-key", views.image_key),
     path("sources", rag_views.upload),
     path("sources/<str:source_id>", rag_views.delete_source),
     path("sources/<str:source_id>/retry", rag_views.retry_source),
@@ -24,6 +30,11 @@ urlpatterns = [
     path("campaigns/generate-content", views.generate_content),
     path("content/bulk-status", views.bulk_content_status),
     path("content/<str:content_id>", views.update_content),
+    path("content/<str:content_id>/image", views.upload_post_image),
+    path("content/<str:content_id>/image/generate", views.generate_post_image),
+    path("media/<str:token>", views.post_media),
+    path("instagram/connect", views.instagram_connect),
+    path("instagram/callback", views.instagram_callback),
     path("accounts/<str:platform>/connect", views.connect_account),
     path("posts/<str:post_id>/retry", views.retry_post),
     path("posts/<str:post_id>/move", views.move_post),

@@ -24,8 +24,8 @@ export interface BusinessProfile {
 }
 
 export const defaultGoal: GoalDraft = {
-  text: 'I want to generate 100 new memberships in the next 30 days.',
-  outcome: 'Memberships',
+  text: 'I want 100 new customers in the next 30 days.',
+  outcome: 'New customers',
   target: 100,
   deadline: '2026-11-25',
   budget: 0,
@@ -33,8 +33,8 @@ export const defaultGoal: GoalDraft = {
 };
 
 export const nextCampaignGoal: GoalDraft = {
-  text: 'Get 40 repeat members and 20 referrals by Dec 20 with a retention-and-referral campaign.',
-  outcome: 'Repeat members',
+  text: 'Get 40 repeat customers and 20 referrals by Dec 20 with a retention-and-referral campaign.',
+  outcome: 'Repeat customers',
   target: 40,
   deadline: '2026-12-20',
   budget: 0,
@@ -72,6 +72,8 @@ export interface Workspace {
   campaigns: { name: string; members: number | null; status: string; to: string }[];
   content: ContentItem[];
   accounts: Record<Platform, boolean>;
+  accountNames?: Partial<Record<Platform, string>>;
+  imageKeySet?: boolean;
   posts: ScheduledPost[];
   results: ChannelResult[];
   websiteOutcomes: { visits: number; leads: number; source: string } | null;
@@ -88,7 +90,11 @@ interface AppState {
   signedIn: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, name: string) => Promise<void>;
-  signOut: () => void;
+  signOut: () => Promise<void>;
+  email: string;
+  changeEmail: (email: string, currentPassword: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  deleteAccount: (currentPassword: string) => Promise<void>;
 
   business: BusinessProfile;
   products: Product[];
@@ -118,10 +124,16 @@ interface AppState {
 
   accounts: Record<Platform, boolean>;
   connect: (p: Platform) => Promise<void>;
+  accountNames: Partial<Record<Platform, string>>;
+  connectInstagram: () => Promise<void>;
+  /** Whether the owner saved their own Cloudflare key for AI photos (the token itself never comes back). */
+  imageKeySet: boolean;
+  saveImageKey: (accountId: string, apiToken: string) => Promise<void>;
+  removeImageKey: () => Promise<void>;
 
   posts: ScheduledPost[];
   retryPost: (id: string) => Promise<void>;
-  movePost: (id: string, day: number) => Promise<void>;
+  movePost: (id: string, on: string) => Promise<void>;
   scheduleApproved: () => Promise<number>;
 
   results: ChannelResult[];
@@ -144,11 +156,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(false);
+  const [email, setEmail] = useState('');
   const [goal, setGoalState] = useState<GoalDraft>(defaultGoal);
   const [strategyStatus, setStrategyStatusState] = useState<StrategyStatus>('Draft');
   const [sources, setSources] = useState<Source[]>([]);
   const [content, setContent] = useState<ContentItem[]>([]);
   const [accounts, setAccounts] = useState<Record<Platform, boolean>>(emptyAccounts);
+  const [accountNames, setAccountNames] = useState<Partial<Record<Platform, string>>>({});
+  const [imageKeySet, setImageKeySet] = useState(false);
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
   const [results, setResultsState] = useState<ChannelResult[]>([]);
   const [business, setBusiness] = useState<BusinessProfile>(emptyBusiness);
@@ -181,6 +196,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setCampaigns(ws.campaigns);
     setContent(ws.content);
     setAccounts({ ...emptyAccounts, ...ws.accounts });
+    setAccountNames(ws.accountNames ?? {});
+    setImageKeySet(!!ws.imageKeySet);
+    setEmail(ws.user?.email ?? '');
     setPosts(ws.posts);
     setResultsState(ws.results);
     setWebsiteOutcomes(ws.websiteOutcomes);
@@ -256,7 +274,22 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         apply(res.workspace);
         setSignedIn(true);
       },
-      signOut: () => {
+      signOut: async () => {
+        await api('/auth/logout', { method: 'POST', body: {} }).catch(() => undefined); // revoke on the server; leave anyway if offline
+        setToken(null);
+        setSignedIn(false);
+      },
+      email,
+      changeEmail: async (newEmail, currentPassword) => {
+        const res = await api<{ email: string }>('/account/email', { body: { email: newEmail, current_password: currentPassword } });
+        setEmail(res.email);
+      },
+      changePassword: async (currentPassword, newPassword) => {
+        const res = await api<{ token: string }>('/account/password', { body: { current_password: currentPassword, new_password: newPassword } });
+        setToken(res.token);
+      },
+      deleteAccount: async (currentPassword) => {
+        await api('/account/delete', { body: { current_password: currentPassword } });
         setToken(null);
         setSignedIn(false);
       },
@@ -312,12 +345,29 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       connect: async (p) => {
         await run(() => api(`/accounts/${p}/connect`, { method: 'POST', body: {} }));
       },
+      accountNames,
+      imageKeySet,
+      saveImageKey: async (account_id, api_token) => {
+        await run(() => api('/business/image-key', { method: 'PUT', body: { account_id, api_token } }));
+      },
+      removeImageKey: async () => {
+        await run(() => api('/business/image-key', { method: 'DELETE' }));
+      },
+      connectInstagram: async () => {
+        try {
+          const { url } = await api<{ url: string }>('/instagram/connect', { method: 'POST', body: {} });
+          window.location.assign(url); // Instagram's own login page; it redirects back to /schedule
+        } catch (err) {
+          setApiError(err instanceof Error ? err.message : 'Request failed');
+          throw err;
+        }
+      },
       posts,
       retryPost: async (id) => {
         await run(() => api(`/posts/${id}/retry`, { method: 'POST', body: {} }));
       },
-      movePost: async (id, day) => {
-        await run(() => api(`/posts/${id}/move`, { method: 'POST', body: { day } }));
+      movePost: async (id, on) => {
+        await run(() => api(`/posts/${id}/move`, { method: 'POST', body: { on } }));
       },
       scheduleApproved: async () => {
         const ws = (await run(() => api<Workspace & { added?: number }>('/schedule/approved', { method: 'POST', body: {} }))) as
@@ -346,6 +396,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       ready,
       apiError,
       signedIn,
+      email,
       business,
       products,
       goal,
@@ -359,6 +410,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       sources,
       content,
       accounts,
+      accountNames,
+      imageKeySet,
       posts,
       results,
       toasts,
