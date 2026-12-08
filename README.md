@@ -42,6 +42,15 @@ Everything runs on your own machine with your own keys; nothing secret is in the
 
    Open http://localhost:5173 and sign up. Your data lives in your own `backend/db.sqlite3`. Close that terminal window to stop. Logs are in `logs/`.
 
+5. Optional: load the team's test business, **Nexora Coffee Lab** (a café and coworking space; its documents are in `docs/examples/nexora/`). Put `NEXORA_LOGIN_PASSWORD=<any 8+ characters>` in `marketminds.env` (or use the file the team shares), then, with the app running so its worker indexes the documents:
+
+   ```bash
+   set -a; source marketminds.env; set +a
+   backend/.venv/bin/python backend/manage.py seed_nexora
+   ```
+
+   Log in as `nexora@nexoracoffee.test`. To post as the team's Instagram test account, set up Instagram connect (below) and press Connect on the Schedule page with the account's login from the team.
+
 Optional extras (the app works without them and tells you what's missing):
 
 | Extra | What you need |
