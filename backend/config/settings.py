@@ -114,3 +114,8 @@ FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o700
 DATABASES["default"]["OPTIONS"] = {"timeout": 20}
 if os.environ.get("MARKETMINDS_DATABASE"):
     DATABASES["default"]["NAME"] = os.environ["MARKETMINDS_DATABASE"]
+
+# App messages (Groq token usage, Meta refusals) go to the server and worker logs.
+LOGGING = {"version": 1, "disable_existing_loggers": False,
+           "handlers": {"console": {"class": "logging.StreamHandler"}},
+           "loggers": {"api": {"handlers": ["console"], "level": "INFO"}}}

@@ -13,14 +13,19 @@ KEY = "gsk_test_secret_key_123"
 
 
 class FakeOpener:
-    def __init__(self, body=None, error=None):
-        self.body, self.error, self.request = body, error, None
+    def __init__(self, body=None, error=None, errors=()):
+        self.body, self.request, self.errors = body, None, list(errors) or ([error] if error else [])
+        self.calls = 0
 
     def open(self, req, timeout=None):
-        self.request = req
-        if self.error:
-            raise self.error
+        self.request, self.calls = req, self.calls + 1
+        if self.errors:
+            raise self.errors.pop(0)
         return io.BytesIO(json.dumps(self.body).encode())
+
+
+def limited(seconds):
+    return HTTPError(client.GROQ_URL, 429, "Too Many Requests", {"retry-after": str(seconds)}, io.BytesIO(b"{}"))
 
 
 def reply(content, finish="stop"):
@@ -29,9 +34,25 @@ def reply(content, finish="stop"):
 
 @override_settings(AI_CHAT_PROVIDER="groq", GROQ_API_KEY=KEY, GROQ_CHAT_MODEL="openai/gpt-oss-120b")
 class GroqTests(SimpleTestCase):
-    def call(self, opener, schema=None):
+    def call(self, opener, schema=None, **kwargs):
         with patch("api.rag.client.build_opener", return_value=opener):
-            return client.chat([{"role": "user", "content": "hi"}], schema or ContentAnswer.model_json_schema())
+            return client.chat([{"role": "user", "content": "hi"}], schema or ContentAnswer.model_json_schema(), **kwargs)
+
+    def test_short_rate_limit_waits_and_retries(self):
+        opener = FakeOpener(reply('{"ok": true}'), errors=[limited(7)])
+        with patch("api.rag.client.time.sleep") as sleep, self.assertLogs("api.rag.client", "INFO") as logs:
+            self.assertEqual(self.call(opener, max_tokens=2500, label="strategy"), '{"ok": true}')
+        sleep.assert_called_once_with(7.0)
+        self.assertEqual(opener.calls, 2)
+        self.assertEqual(json.loads(opener.request.data)["max_completion_tokens"], 2500)
+        self.assertTrue(any("Groq strategy" in line and "limit 2500" in line for line in logs.output))
+
+    def test_long_or_repeated_rate_limit_says_when_to_retry(self):
+        for errors in ([limited(90)], [limited(5), limited(5), limited(5)]):
+            with self.subTest(errors=len(errors)), patch("api.rag.client.time.sleep"):
+                with self.assertRaises(client.AIError) as ctx:
+                    self.call(FakeOpener(errors=errors))
+                self.assertIn("Try again in about", str(ctx.exception))
 
     def test_request_uses_fixed_host_key_and_strict_schema(self):
         opener = FakeOpener(reply('{"ok": true}'))
@@ -64,8 +85,8 @@ class GroqTests(SimpleTestCase):
         for code, words in cases.items():
             with self.subTest(code):
                 err = HTTPError(client.GROQ_URL, code, "x", {}, io.BytesIO(KEY.encode()))
-                with self.assertRaises(client.AIError) as ctx:
-                    self.call(FakeOpener(error=err), Answer.model_json_schema())
+                with self.assertRaises(client.AIError) as ctx, patch("api.rag.client.time.sleep"):
+                    self.call(FakeOpener(errors=[err, err, err]), Answer.model_json_schema())
                 self.assertIn(words, str(ctx.exception))
                 self.assertNotIn(KEY, str(ctx.exception))
 

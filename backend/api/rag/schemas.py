@@ -5,6 +5,22 @@ from pydantic import BaseModel, ConfigDict, Field
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 
 
+LOOKALIKES = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-",
+                            "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u00a0": " ", "\u202f": " "})
+
+
+def _plain(text):
+    return " ".join(text.translate(LOOKALIKES).split()).casefold()
+
+
+def quoted_in(quote, passage):
+    """True when the quote is copied from the passage. Models print look-alike hyphens and quotes, and
+    join two excerpts with "..."; each excerpt must still be verbatim."""
+    parts = [p.strip(" .") for p in re.split(r"\.\.\.|\u2026", _plain(quote))]
+    parts = [p for p in parts if p]
+    return bool(parts) and all(p in _plain(passage) for p in parts)
+
+
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -63,25 +79,35 @@ def validate_answer(raw, evidence, context=None, recommendation=False):
         if not answer.missing_information:
             answer.missing_information = ["Please resolve this conflict before generating: " + item for item in answer.conflicts]
     sources = {item["citation_id"]: item["text"] for item in evidence}
-    normalize = lambda text: " ".join(text.split()).casefold()
     numbers = lambda text: set(re.findall(r"\d+(?:\.\d+)?", text))
     public_numbers = numbers(" ".join(sources.values()))
     if context:
         public_numbers |= numbers(str(context.get("business", {})) + str(context.get("products", [])))
+    allowed = numbers(str((context or {}).get("goal", {})) + str((context or {}).get("results", [])))
+    kept, problem = [], None
     for idea in answer.ideas:
         for action in idea.proposed_actions:
             for quoted in re.findall(r'"([^"\n]+)"|\'([^\'\n]+)\'|“([^”\n]+)”', action):
                 if numbers(" ".join(quoted)) - public_numbers:
                     raise ValueError("Quoted public copy contains unsupported numbers or offer terms; remove them.")
-        if context is not None:
-            allowed = numbers(str(context.get("goal", {})) + str(context.get("results", [])))
-            if any(numbers(metric) - allowed for metric in idea.success_metrics):
-                raise ValueError("Do not invent numeric success thresholds; use the supplied goal and result values.")
+        # Drop unverifiable lines rather than the whole answer; an idea needs one verified fact and one metric left.
+        metrics = [m for m in idea.success_metrics if context is None or not numbers(m) - allowed]
+        if len(metrics) < len(idea.success_metrics):
+            problem = problem or "Do not invent numeric success thresholds; use the supplied goal and result values."
+        facts = []
         for fact in idea.supporting_facts:
-            if fact.citation_id not in sources or normalize(fact.quote) not in normalize(sources[fact.citation_id]):
-                raise ValueError("Each fact must cite a supplied passage and quote it exactly.")
-            if numbers(fact.claim) - numbers(fact.quote):
-                raise ValueError("Numbers in factual claims must occur in the quoted evidence.")
+            if fact.citation_id not in sources or not quoted_in(fact.quote, sources[fact.citation_id]):
+                problem = problem or "Each fact must cite a supplied passage and quote it exactly."
+            elif numbers(fact.claim) - numbers(fact.quote):
+                problem = problem or "Numbers in factual claims must occur in the quoted evidence."
+            else:
+                facts.append(fact)
+        if facts and metrics:
+            idea.supporting_facts, idea.success_metrics = facts, metrics
+            kept.append(idea)
+    if answer.ideas and not kept:
+        raise ValueError(problem)
+    answer.ideas = kept
     return answer.model_dump()
 
 
@@ -143,7 +169,6 @@ def validate_posts(raw, evidence, context):
         if not answer.missing_information:
             answer.missing_information = ["Please resolve this conflict before drafting posts: " + c for c in answer.conflicts]
     sources = {item["citation_id"]: item["text"] for item in evidence}
-    normalize = lambda text: " ".join(text.split()).casefold()
     numbers = lambda text: set(re.findall(r"\d+(?:[.,]\d+)?", text))
     links = lambda text: set(re.findall(r"(?:https?://|www\.)\S+|\b[a-z0-9-]+\.(?:com|org|net|io|co|us)(?:/\S*)?", text, re.I))
     allowed_text = " ".join(sources.values()) + str(context.get("business", {})) + str(context.get("products", []))
@@ -166,7 +191,7 @@ def validate_posts(raw, evidence, context):
             if re.search(pattern, public, re.I):
                 raise ValueError(f"Public copy contains {label}; remove it.")
         for fact in post.supporting_facts:
-            if fact.citation_id not in sources or normalize(fact.quote) not in normalize(sources[fact.citation_id]):
+            if fact.citation_id not in sources or not quoted_in(fact.quote, sources[fact.citation_id]):
                 raise ValueError("Each fact must cite a supplied passage and quote it exactly.")
             if numbers(fact.claim) - numbers(fact.quote):
                 raise ValueError("Numbers in factual claims must occur in the quoted evidence.")
