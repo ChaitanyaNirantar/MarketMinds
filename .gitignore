@@ -18,3 +18,10 @@ backend/private_uploads/
 # local secrets and run logs
 marketminds.env
 logs/
+
+# model weights: never commit downloaded or trained models
+*.bin
+*.safetensors
+*.pt
+*.gguf
+*.onnx
