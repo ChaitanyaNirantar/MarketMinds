@@ -2,7 +2,11 @@
 
 ## 1. Live service and Render setup (Aagam)
 
-**Live URL: not deployed yet.** No Render service has been created or verified as of December 8, 2026. Replace this line and the live-URL line in `README.md` with the exact URL returned by Render after the checks below pass. The name in `render.yaml` is a requested service name, not evidence of a live address.
+**Live URL:** https://marketminds-showcase.onrender.com — provisioned December 8, 2026; first deployment and live verification pending.
+
+Service: `srv-dccaccu8bjmc73dv1k2g`, My Workspace, Ohio, free plan. [Render dashboard](https://dashboard.render.com/web/srv-dccaccu8bjmc73dv1k2g). The showcase currently deploys `aagamshah15/MarketMinds`, branch `codex/main-deployment`, with automatic deployment on commits. This branch starts from team main and adds the deployment changes below. After review and merge, switch Render to the team repository/main. The checked-in Blueprint targets that final main setup. Set the service health-check path to `/api/health` in Render Settings; direct service creation did not expose that option.
+
+Local validation: 85 Django tests and seven deployment regression tests passed; frontend build, migration drift check, and production subprocess smoke check passed. Local startup to health was 2.521 seconds; this is **not** a Render cold-start measurement. Docker image build, live inference, and Render memory measurements remain pending.
 
 ### Source and architecture
 
