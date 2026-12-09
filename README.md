@@ -1,5 +1,7 @@
 # MarketMinds
 
+**Live URL:** Not deployed yet. Render deployment configuration and verification steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#1-live-service-and-render-setup-aagam). Replace this status with the verified HTTPS URL after launch.
+
 **AI Marketing Manager for small businesses.** Turn a plain-language marketing goal into a strategy, a campaign, and approved posts, then measure it by leads and members instead of likes and use what you learn to plan the next campaign.
 
 ```
@@ -108,7 +110,7 @@ Django admin: http://127.0.0.1:8000/admin/ (create a superuser with `python mana
 
 Approving a post, connecting Facebook, retrying a failed publish, saving results, editing the business profile, and accepting a recommendation all persist in SQLite. Restarting the servers keeps your changes until you run `python manage.py seed_demo` again, which resets the demo account.
 
-PDF/TXT indexing, semantic retrieval, strategy ideas, AI post drafts, and performance recommendations use local Ollama with cited evidence. See [README_AI.md](README_AI.md) for model installation, the required background worker, evaluation, and limitations. Instagram connect is a real Meta login; publishing and the other social connections are still simulated.
+PDF/TXT indexing and semantic retrieval use local Ollama by default, or Cloudflare Workers AI with `EMBED_PROVIDER=cloudflare`. Chat uses Ollama or Groq. Hosted embeddings send document chunks and search queries to Cloudflare; Groq receives retrieved passages and business context. See [README_AI.md](README_AI.md) for the local workflow and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the hosted configuration, required worker and data-loss limitations. Instagram connect is a real Meta login; publishing and the other social connections are still simulated.
 
 ## Local AI workflow
 
@@ -158,4 +160,4 @@ python backend/manage.py seed_demo
 ## Not in this prototype yet
 
 - OCR, DOCX/website ingestion, or live social-platform OAuth and publishing
-- Production auth hardening (this is a local demo: `DEBUG=True`, SQLite, a committed dev secret)
+- Durable hosted storage and a full production security review. The Render demo uses environment-driven production settings, but its free SQLite/upload storage resets on sleep or restart. Local development retains debug defaults; production requires a private secret.

@@ -1,8 +1,9 @@
-"""Model boundary. Embeddings: local-only Ollama. Chat: local Ollama (default) or Groq.
+"""Model boundary. Embeddings: local Ollama or Cloudflare. Chat: Ollama or Groq.
 No tools, proxy forwarding or redirects; the Groq key is never included in errors or logs."""
 import json
 import logging
 import math
+import re
 import socket
 import time
 from urllib.error import HTTPError, URLError
@@ -50,9 +51,46 @@ def request(path, payload, timeout=None):
         raise AIError("Ollama returned an unreadable response.") from exc
 
 
+def cloudflare_embeddings(texts):
+    account = settings.CLOUDFLARE_ACCOUNT_ID
+    model = settings.CLOUDFLARE_EMBED_MODEL
+    if not re.fullmatch(r"[a-fA-F0-9]{32}", account) or not settings.CLOUDFLARE_API_TOKEN:
+        raise AIError("Set the Cloudflare account ID and Workers AI token in the server environment.")
+    if not re.fullmatch(r"@cf/[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+", model):
+        raise AIError("Configure a supported Cloudflare embedding model ID.")
+    vectors = []
+    for start in range(0, len(texts), 100):
+        batch = texts[start:start + 100]
+        req = Request(f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}",
+                      data=json.dumps({"text": batch}).encode(), headers={
+                          "Content-Type": "application/json",
+                          "Authorization": f"Bearer {settings.CLOUDFLARE_API_TOKEN}",
+                          "User-Agent": "MarketMinds/0.1"})
+        try:
+            with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=settings.AI_TIMEOUT_SECONDS) as response:
+                raw = response.read(8 * 1024 * 1024 + 1)
+            if len(raw) > 8 * 1024 * 1024:
+                raise ValueError()
+            data = json.loads(raw)
+            result = data.get("result") if isinstance(data, dict) else None
+            items = result.get("data") if isinstance(result, dict) else None
+            if data.get("success") is not True or not isinstance(items, list) or len(items) != len(batch):
+                raise ValueError()
+            vectors.extend(items)
+        except (HTTPError, URLError, OSError, ValueError, TypeError, AttributeError):
+            # Do not expose provider responses, request bodies or credentials.
+            raise AIError("Cloudflare embeddings failed. Check configuration, quotas and input limits, then retry.") from None
+    return vectors
+
+
 def embed(texts):
-    data = request("/api/embed", {"model": settings.OLLAMA_EMBED_MODEL, "input": texts, "truncate": False, "keep_alive": "10m"})
-    vectors = data.get("embeddings")
+    if settings.EMBED_PROVIDER == "cloudflare":
+        vectors = cloudflare_embeddings(texts)
+    elif settings.EMBED_PROVIDER == "ollama":
+        data = request("/api/embed", {"model": settings.OLLAMA_EMBED_MODEL, "input": texts, "truncate": False, "keep_alive": "10m"})
+        vectors = data.get("embeddings")
+    else:
+        raise AIError("EMBED_PROVIDER must be ollama or cloudflare.")
     if not isinstance(vectors, list) or len(vectors) != len(texts):
         raise AIError("The embedding response was incomplete.")
     normalized = []
@@ -62,7 +100,7 @@ def embed(texts):
             raise AIError("The embedding response was invalid.")
         dimension = dimension or len(vector)
         norm = math.sqrt(sum(x*x for x in vector))
-        if len(vector) != dimension or norm == 0:
+        if len(vector) != dimension or not math.isfinite(norm) or norm == 0:
             raise AIError("The embedding dimensions changed. Re-index the documents.")
         normalized.append([x / norm for x in vector])
     return normalized

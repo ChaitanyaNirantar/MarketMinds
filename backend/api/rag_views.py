@@ -9,11 +9,12 @@ from django.db.models import F
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
 from api.models import AIJob, Business, Goal, KnowledgeSource
 from api.payload import workspace_json
 from api.rag import client, service
+from api.throttles import AIThrottle
 
 
 class GoalInput(serializers.Serializer):
@@ -64,7 +65,7 @@ def upload(request):
         try:
             source.file.save(file.name, file, save=False)
             source.save()
-            job = AIJob.objects.create(business=b, source=source, kind="index", model=settings.OLLAMA_EMBED_MODEL)
+            job = AIJob.objects.create(business=b, source=source, kind="index", model=settings.EMBED_MODEL)
         except Exception:
             if source.file:
                 source.file.delete(save=False)
@@ -102,7 +103,7 @@ def retry_source(request, source_id):
         source.status, source.progress, source.error = "Processing", 0, ""
         source.save(update_fields=["status", "progress", "error"])
         source.indexed_chunks.all().delete()
-        AIJob.objects.create(business=b, source=source, kind="index", model=settings.OLLAMA_EMBED_MODEL)
+        AIJob.objects.create(business=b, source=source, kind="index", model=settings.EMBED_MODEL)
     return Response(workspace_json(b), status=202)
 
 
@@ -146,6 +147,7 @@ def save_goal(request):
 
 
 @api_view(["GET", "POST"])
+@throttle_classes([AIThrottle])
 def generations(request):
     b = business_of(request)
     if request.method == "GET":
