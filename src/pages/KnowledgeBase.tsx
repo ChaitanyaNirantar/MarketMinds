@@ -39,7 +39,7 @@ export default function KnowledgeBase() {
         const file = e.target.files?.[0]; e.target.value = '';
         if (file) void act(() => addSource(file, category));
       }} />
-      <p className="mt-3 text-xs text-slate-500">Files stay on the Django/Ollama machine. Indexing requires the AI worker to be running.</p>
+      <p className="mt-3 text-xs text-slate-500">Files are stored privately on the server. Hosted AI providers receive document passages when configured. Indexing requires the AI worker to be running.</p>
     </Card>
     {coverage && <Card title="Context readiness" className="mb-5 p-5">
       <p className="font-medium">{coverage.ready ? 'Ready to request strategy ideas' : 'More context needed'} · {coverage.indexed_sources} indexed sources</p>

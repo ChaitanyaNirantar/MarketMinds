@@ -69,5 +69,5 @@ class Command(BaseCommand):
         with path.open("rb") as fh:
             source.file.save(name, File(fh), save=False)
         source.save()
-        AIJob.objects.create(business=business, source=source, kind="index", model=settings.OLLAMA_EMBED_MODEL)
+        AIJob.objects.create(business=business, source=source, kind="index", model=settings.EMBED_MODEL)
         return True

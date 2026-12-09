@@ -7,7 +7,7 @@ from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from rest_framework.authtoken.models import Token
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
@@ -32,6 +32,7 @@ from django.http import FileResponse, Http404, HttpResponseRedirect
 from . import instagram, post_images
 from .payload import SAMPLE_RESULTS, current_campaign, source_json, workspace_json
 from .seed import seed_demo
+from .throttles import LoginThrottle, SignupThrottle
 
 User = get_user_model()
 
@@ -53,6 +54,7 @@ def health(_request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([LoginThrottle])
 def login(request):
     email = (request.data.get("email") or "").strip().lower()
     password = request.data.get("password") or ""
@@ -68,6 +70,7 @@ def login(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle_classes([SignupThrottle])
 def signup(request):
     email = (request.data.get("email") or "").strip().lower()
     password = request.data.get("password") or ""
@@ -94,6 +97,8 @@ def signup(request):
 @permission_classes([AllowAny])
 def seed(_request):
     """Reset the Iron Peak Fitness demo account. Handy while testing locally."""
+    if not settings.DEBUG or not settings.DEMO_RESET_ENABLED:
+        raise Http404
     user = seed_demo(reset=True)
     token, _ = Token.objects.get_or_create(user=user)
     return Response({"ok": True, "email": user.username, "token": token.key, "password": "password123"})

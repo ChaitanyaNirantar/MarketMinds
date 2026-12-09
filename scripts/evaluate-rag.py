@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="marketminds-rag-eval-") as temp:
     from django.conf import settings as dj_settings
     report = {"environment": {"python": platform.python_version(), "platform": platform.platform(),
                               "chat_provider": dj_settings.AI_CHAT_PROVIDER, "chat_model": client.chat_model_name(),
-                              "embed_model": dj_settings.OLLAMA_EMBED_MODEL}, "cases": []}
+                              "embed_model": dj_settings.EMBED_MODEL}, "cases": []}
     try:
         report["models"] = client.request("/api/tags", None)
     except client.AIError:

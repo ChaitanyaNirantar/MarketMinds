@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from .models import Business, Campaign, Goal
-from .post_images import signed_url
+from .post_images import prompt_style, signed_url
 
 
 def source_json(s):
@@ -117,6 +117,7 @@ def workspace_json(business: Business):
                 "pains": business.audience_pains,
             },
             "brandVoices": business.brand_voices or [],
+            "imagePromptStyle": prompt_style(business),  # read-only; the save view ignores it
         },
         "products": [
             {"id": p.public_id, "name": p.name, "description": p.description, "price": p.price}

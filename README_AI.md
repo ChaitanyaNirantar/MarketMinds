@@ -11,6 +11,7 @@ MarketMinds uses retrieval-augmented generation (RAG) to propose strategies, dra
 | Text generation (strategy, posts, recommendations): **deployed setting** | Groq `openai/gpt-oss-120b` (`AI_CHAT_PROVIDER=groq`) | Large open-weight model with strict JSON-schema output. On our evaluation it answered in 1–4 s and correctly refused unanswerable and restricted requests. The free tier needs no card. Trade-off: passages and business context are sent to Groq |
 | Text generation: local option | Ollama `qwen3:4b` (`AI_CHAT_PROVIDER=ollama`) | Fully private (nothing leaves the machine) and no per-request cost, but 40–55 s per answer on a laptop, and it invented a catering offer in our evaluation |
 | Document search (embeddings) | Ollama `embeddinggemma` (about 622 MB) | Small, runs on a laptop CPU, documents stay local during indexing. Hosting it in production is covered in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Hosted document search | Cloudflare `@cf/baai/bge-base-en-v1.5` (`EMBED_PROVIDER=cloudflare`) | Used by the Render profile; chunks and queries are sent to Cloudflare. Re-index when switching models |
 | Post images (optional) | Cloudflare Workers AI FLUX.2 klein 9B, with each owner's own Cloudflare key | Free tier, realistic photos; the owner's key keeps cost with the owner |
 
 Measured comparison of the two text models on the same five cases: [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md#nexora-evaluation-final).
@@ -40,10 +41,11 @@ Goal / accepted strategy / results → retrieve(): filter to this business, cosi
 - Groq's free tier allows 8,000 tokens per minute. Back-to-back requests wait or fail with a clear rate-limit message, and post drafting can fail validation and need a retry (F2).
 - Retrieval is a full scan in Python over at most 4,000 chunks per business, with no reranker; a long price list can rank below a shorter, related passage (F4).
 - No OCR, DOCX or website ingestion; one AI worker.
+- Hosted deployment can use Cloudflare embeddings (`EMBED_PROVIDER=cloudflare`); document chunks and queries leave the machine. Re-index documents when switching embedding models. See [deployment configuration](docs/DEPLOYMENT.md).
 
 ## Start locally
 
-Requirements: Python 3.10+, Node 18.18+, local Ollama (EmbeddingGemma requires Ollama 0.11.10+), and enough memory for the selected models. The steps below run everything locally with `qwen3:4b`; to use Groq as deployed, follow "Using Groq" below (then `qwen3:4b` is not needed). The app runs a single AI worker.
+Requirements: Python 3.12, Node 22.12+, local Ollama (EmbeddingGemma requires Ollama 0.11.10+), and enough memory for the selected models. The steps below run everything locally with `qwen3:4b`; to use Groq as deployed, follow "Using Groq" below (then `qwen3:4b` is not needed). The app runs a single AI worker.
 
 ```sh
 ollama pull embeddinggemma
@@ -78,7 +80,7 @@ An optional demo account can be created with `backend/.venv/bin/python backend/m
 
 ### Using Groq for text generation (optional)
 
-Set `AI_CHAT_PROVIDER=groq` and `GROQ_API_KEY` (from console.groq.com; free tier, no card) in **both** the API and worker shells. `GROQ_CHAT_MODEL` defaults to `openai/gpt-oss-120b`; `openai/gpt-oss-20b` is faster. Requests use Groq structured outputs with `strict: true`; Pydantic and all MarketMinds validators still run on every answer. Embeddings stay on local Ollama, so `ollama pull embeddinggemma` is still required; `qwen3:4b` is not. **Privacy:** with Groq, the business profile, goal, results and retrieved document passages for each generation are sent to Groq. Free-tier rate limits return a clear "rate limit" error; wait and retry. The key is sent only to the fixed Groq host and is never included in errors or job records.
+Set `AI_CHAT_PROVIDER=groq` and `GROQ_API_KEY` (from console.groq.com; free tier, no card) in **both** the API and worker shells. `GROQ_CHAT_MODEL` defaults to `openai/gpt-oss-120b`; `openai/gpt-oss-20b` is faster. Requests use Groq structured outputs with `strict: true`; Pydantic and all MarketMinds validators still run on every answer. In the local setup, embeddings stay on Ollama, so `ollama pull embeddinggemma` is still required; `qwen3:4b` is not. The hosted profile uses Cloudflare embeddings instead. **Privacy:** with Groq, the business profile, goal, results and retrieved document passages for each generation are sent to Groq. Free-tier rate limits return a clear "rate limit" error; wait and retry. The key is sent only to the fixed Groq host and is never included in errors or job records.
 
 `.env.example` lists supported variables. `.env` files are not automatically loaded: export values in both the API and worker shells. The two processes must use the same database, private upload directory, and embedding model. Ollama is restricted to a loopback HTTP endpoint; Groq calls go only to `api.groq.com`. No redirects or environment proxies are used. React never contacts a model directly.
 
@@ -102,7 +104,7 @@ Text is normalized without discarding page labels. Chunks are capped at 1,200 ch
 
 Private files have generated paths, restricted filesystem permissions, and no public media route. Duplicate file hashes are checked within a business. Reindexing uses an immutable file, removes the old chunks from search while processing, then commits the rebuilt index. There is no user-facing version-history system yet; upload a replacement as a new source and remove the outdated source.
 
-Deleting a source removes its file/chunks, clears retained generation snapshots/output/evidence for that business, and invalidates in-flight generation writes. Accepted campaign/strategy text is retained as user-approved work; citation excerpts are removed. Backups and manual demo resets have separate retention behavior. General account deletion and backup erasure workflows are not implemented.
+Deleting a source removes its file/chunks, clears retained generation snapshots/output/evidence for that business, and invalidates in-flight generation writes. Accepted campaign/strategy text is retained as user-approved work; citation excerpts are removed. Backups and manual demo resets have separate retention behavior. Account deletion removes that owner’s data and private files. Erasing independent backups is an operator responsibility.
 
 ## Readiness and retrieval
 
@@ -149,7 +151,7 @@ Snapshots detect changes to the business, products, goal, active documents or re
 - `POST /api/ai/generations/{uuid}/accept-posts`: `{posts: [{index, caption?, call_to_action?}]}` → adds selected drafts to the content queue.
 - `GET /api/campaigns/{id}/plan`: actual saved plan.
 
-All endpoints require the existing DRF token authentication. Generation requests allow one active job/business and at most five new requests/minute. Retrieval is synchronous; it has bounded inputs but no distributed/global rate limiter. The existing local-demo auth and development-server setup need production hardening before public deployment.
+All endpoints require the existing DRF token authentication. Generation requests allow one active job/business and at most five new requests/minute, plus a production quota of 20 generation POSTs/hour/user. Polling does not consume that quota. Retrieval is synchronous; it has bounded inputs but no distributed/global rate limiter. Production uses environment-driven settings, HTTPS cookies, Gunicorn and WhiteNoise; the public demo-reset API is disabled. Free-host data durability and broader operational hardening remain limitations.
 
 ## Verification
 

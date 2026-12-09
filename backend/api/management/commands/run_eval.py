@@ -226,7 +226,7 @@ class Command(BaseCommand):
         report = {"run_at": time.strftime("%Y-%m-%d %H:%M:%S %Z"),
                   "environment": {"python": platform.python_version(), "platform": platform.platform(),
                                   "chat_provider": settings.AI_CHAT_PROVIDER, "chat_model": client.chat_model_name(),
-                                  "embed_model": settings.OLLAMA_EMBED_MODEL, "pause_between_cases_s": pause},
+                                  "embed_model": settings.EMBED_MODEL, "pause_between_cases_s": pause},
                   "documents": list(CATEGORIES), "cases": []}
 
         with override_settings(ALLOWED_HOSTS=["testserver"]):

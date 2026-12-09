@@ -20,7 +20,7 @@ CATEGORIES = {"brief", "products", "audience", "brand", "constraints", "general"
 
 
 def active_sources(business):
-    return business.sources.filter(status="Indexed", file__gt="", embedding_model=settings.OLLAMA_EMBED_MODEL)
+    return business.sources.filter(status="Indexed", file__gt="", embedding_model=settings.EMBED_MODEL)
 
 
 def readiness(business):
@@ -135,7 +135,7 @@ def index_source(job):
         source.indexed_chunks.all().delete()
         KnowledgeChunk.objects.bulk_create(records)
         KnowledgeSource.objects.filter(pk=source.pk).update(status="Indexed", chunks=len(records), progress=100,
-                                                          embedding_model=settings.OLLAMA_EMBED_MODEL, error="")
+                                                          embedding_model=settings.EMBED_MODEL, error="")
         AIJob.objects.filter(pk=job.pk).update(status="succeeded", stage="Indexed", updated_at=timezone.now())
 
 
@@ -165,7 +165,7 @@ Write captions people stop scrolling for:
 - topic is the 3-7 word headline that will be printed on the post image, so make it punchy.
 Public copy (caption, call_to_action, hashtags) must not contain any number, price, date, discount, link or offer that is not written in DOCUMENT_EVIDENCE or the business profile. If you do not know a price or link, leave it out.
 Never promise results, health outcomes, weight loss, cures or guarantees, and never use superlatives like best in town or #1.
-Each post needs 1-3 supporting_facts with an exact short quote from a supplied passage and its S-number. image_idea describes a photo the owner could take; never claim an image exists. Make it one simple scene that can be photographed in one shot: at most two people, a single moment, and nothing that must be readable (no signs, menus, prices, screens, IDs, cards, logos or written text).
+Each post needs 1-3 supporting_facts with an exact short quote from a supplied passage and its S-number. image_idea describes a photo the owner could take; never claim an image exists. Make it one simple scene that can be photographed in one shot: at most two people, a single moment, and nothing that must be readable (no signs, menus, prices, screens, IDs, cards, logos or written text). Write it as a detailed photo brief of 25-45 words (under 280 characters): main subject first, then what it is doing, the setting, the framing (close-up, eye level, across the table) and the light or time of day, e.g. "A latte with heart foam art and a butter croissant on a worn wooden table, close-up at eye level, an open laptop softly blurred behind, warm afternoon sun from a side window". Prefer still moments (a product on a table, a person relaxed at work or smiling) over precise hand actions such as pouring, handing over or writing. The image must serve the accepted strategy: show the strategy's audience (if people appear) in the moment or offer the strategy promotes. Describe people only by role, age range and activity (e.g. "a college student in her twenties studying"), never by school, city, team or brand names.
 If evidence lacks the services, audience or offer needed for a post, return status needs_information, posts [], and specific missing_information questions."""
 
 

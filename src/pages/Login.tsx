@@ -82,7 +82,7 @@ export default function Login() {
           <div className="text-sm">
             <BadgeCheck className="mb-1 h-5 w-5 text-emerald-300" />
             “We got 58 trial signups in September without writing a single post from scratch.”
-            <div className="mt-1 text-brand-200">— Iron Peak Fitness, Champaign IL</div>
+            <div className="mt-1 text-brand-200">— Iron Peak Fitness (fictional example; sample results)</div>
           </div>
         </div>
       </div>
@@ -138,18 +138,13 @@ export default function Login() {
                 onBlur={() => setTouched((t) => ({ ...t, password: true }))}
               />
             </Field>
-            {tab === 'login' && (
-              <label className="flex items-center gap-2 text-sm text-slate-600">
-                <input type="checkbox" defaultChecked className="h-4 w-4 rounded border-slate-300 text-brand-600" /> Keep me signed in
-              </label>
-            )}
             {submitError && <p className="text-sm text-rose-600">{submitError}</p>}
             <Button variant="primary" size="lg" type="submit" className="w-full" disabled={busy}>
               {busy ? 'Working…' : tab === 'login' ? 'Log in' : 'Create account'}
             </Button>
           </form>
 
-          {tab === 'login' && (
+          {tab === 'login' && import.meta.env.DEV && (
             <button
               type="button"
               className="mt-3 w-full text-center text-sm font-medium text-brand-700 hover:underline"
@@ -163,10 +158,9 @@ export default function Login() {
           )}
 
           <p className="mt-4 text-center text-xs text-slate-500">Forgot your password? Email resets are not available yet; contact the MarketMinds team to reset it.</p>
-          <p className="mt-2 text-center text-xs text-slate-400">Local Django demo: you@business.com / password123</p>
+          {import.meta.env.DEV && <p className="mt-2 text-center text-xs text-slate-400">Optional local demo: run seed_demo first. Sign out on shared computers.</p>}
           <p className="mt-10 text-center text-xs text-slate-400">
-            By continuing you agree to the{' '}
-            <a href="#" className="underline">Terms</a> and <a href="#" className="underline">Privacy Policy</a>.
+            AI output needs your review. Hosted AI providers receive document passages and business context; use fictional documents for the demo.
           </p>
         </div>
       </div>

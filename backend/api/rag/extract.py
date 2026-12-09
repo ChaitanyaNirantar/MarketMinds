@@ -62,8 +62,11 @@ def chunks(pages):
 
 
 if __name__ == "__main__":
-    import resource
-    resource.setrlimit(resource.RLIMIT_CPU, (25, 25))
+    # Windows has no resource module. The parent still enforces a wall timeout
+    # and output cap on every platform.
+    if sys.platform != "win32":
+        import resource
+        resource.setrlimit(resource.RLIMIT_CPU, (25, 25))
     # File parsing runs with a memory cap on Linux. macOS does not reliably enforce RLIMIT_AS.
     if sys.platform.startswith("linux"):
         resource.setrlimit(resource.RLIMIT_AS, (1024**3, 1024**3))
