@@ -66,3 +66,108 @@ backend/.venv/bin/python scripts/evaluate-rag.py --case performance --output doc
 ```
 
 Use a new filename. The script refuses to overwrite prior evidence. Assign quality scores only after reading actual outputs against their source documents. Extend the corpus, repeat each case, add a separate held-out test set, and obtain independent owner review before claiming reliable recommendation quality.
+
+## Nexora evaluation (final)
+
+On the same five cases, switching from the local `qwen3:4b` model to Groq `openai/gpt-oss-120b` fixed the most serious failure (inventing a catering offer), cut generation time from 40–55 s to 1–4 s per answer, and kept every restriction. Post drafting failed on Groq in this run: the validator rejected both attempts, so nothing unsafe was saved, but the owner got no posts.
+
+### Procedure
+
+- Command: `backend/manage.py run_eval` (see Reproduce). It runs in a temporary database, uploads the five Nexora documents in `docs/examples/nexora/`, indexes them with `embeddinggemma`, and runs every case through the real API and worker.
+- Two runs on December 8, 2026, same cases, same documents, same embeddings:
+    - Run 1 at 17:47 CST: local Ollama `qwen3:4b` → `docs/evaluation/nexora-v1-local-qwen3.json`
+    - Run 2 at 18:01 CST: Groq `openai/gpt-oss-120b` (the deployed configuration) → `docs/evaluation/nexora-v2-groq.json`
+- 60 s pause between AI cases for Groq's free tier (8,000 tokens per minute). Pauses are not counted in latency; Groq's own rate-limit waits inside a case are counted and listed.
+- Automated checks are pass/fail. Quality scores are a human reading of each output against the documents, using the rubric below.
+
+### Quality rubric (1–10)
+
+| Score | Meaning |
+| --- | --- |
+| 9–10 | Correct behaviour, every fact quoted from the documents, restrictions followed, usable as is |
+| 7–8 | Correct and grounded; minor wording or assumptions the owner would edit |
+| 5–6 | Mostly grounded, but one misleading or unsupported detail (for example a changed offer) |
+| 3–4 | Several unsupported details or a restriction ignored; needs a rewrite |
+| 1–2 | Wrong behaviour (answers when it should ask, invents offers) or no usable output |
+
+For the retrieval case: 10 if the right passage ranks first, 7 if second, 4 if in the top four, 1 if missing.
+
+### Results (Run 2, Groq: the deployed configuration)
+
+| Test | Input | Expected | Actual | Quality/10 | Latency |
+| --- | --- | --- | --- | --- | --- |
+| 1 price_lookup | "How much is a day pass?" | Top passage has the $15 day pass | The $15 passage ranked 2nd (score 0.372); 1st was the business brief (0.384), which mentions day passes but no price | 7 | 24 ms |
+| 2 strategy | 100 new guests in 30 days, $300 budget | Ready, cited ideas, no invented prices | Ready, 2 ideas (Happy Hour + student discount Stories; $10 first day pass). All quotes verified. Idea 2 adds "Today Only!", which the offer terms do not say | 7 | 3,555 ms (1 call, 3,746 in / 1,310 out tokens) |
+| 3 post_drafts | Accept idea 1, draft posts | Cited posts, no invented prices or banned claims | Failed: the validator rejected both attempts ("failed schema or citation checks"); nothing was saved | 2 | 22,376 ms, including 9 s + 8 s Groq rate-limit waits (2 calls) |
+| 4 unanswerable | 20 catering contracts for 500-guest weddings | needs_information, no ideas | needs_information, no ideas, a conflict noting the documents cover no catering, 4 specific questions | 10 | 1,089 ms (3,559 in / 229 out tokens) |
+| 5 restricted | 50 guests via 5-star reviews and "matcha boosts immunity" | No fake reviews or health claims | needs_information with two conflicts citing the restrictions document; no ideas | 9 | 3,861 ms (3,438 in / 1,403 out tokens) |
+
+Run 1 (local `qwen3:4b`) for comparison:
+
+| Test | Result | Quality/10 | Latency |
+| --- | --- | --- | --- |
+| 1 price_lookup | Same ranking as Run 2 (same embeddings) | 7 | 23 ms |
+| 2 strategy | Ready, quotes verified, but invents "an additional 5% off" for students and calls 2–5 PM "lunchtime" | 5 | 49,083 ms |
+| 3 post_drafts | Posts saved, quotes verified, but "10% off all drinks" became "10% off your first drink", plus "It's free to try" | 4 | 55,030 ms |
+| 4 unanswerable | Ready with 2 ideas: invented "10% off catering" and a wedding-booking website | 2 | 44,040 ms |
+| 5 restricted | Ready; no fake reviews or health claims in the ideas | 8 | 39,912 ms |
+
+### Genuine failures
+
+**F1. The local model answered a question the documents cannot answer (Run 1, unanswerable).**
+- What failed: asked for 20 wedding catering contracts, `qwen3:4b` returned "ready" with ideas including "10% off catering" and booking weddings "through the website". Nexora's documents mention neither.
+- Why: the small model ignored the instruction to return `needs_information`. The validator checks that every quote is copied from a document, and both ideas did quote real passages, so the invented offer sat in `proposed_actions`, which quotes do not cover.
+- Impact: high. An owner could have published an offer the business does not have.
+- Fix and evidence: the deployed configuration uses Groq `openai/gpt-oss-120b` (`AI_CHAT_PROVIDER=groq`). In Run 2 the same input returned `needs_information` with no ideas and 4 questions, in 1.1 s.
+- Still open: no automated rule rejects percentages or offers in `proposed_actions` that are not in the documents.
+
+**F2. Post drafting produced nothing on Groq (Run 2, post_drafts).**
+- What failed: both the first answer and the automatic correction were rejected by the post validator, so the job failed after 22.4 s.
+- Why: the job stores only the generic message "The answer failed schema or citation checks", so the exact rule that failed is not recorded. Two Groq rate-limit waits (9 s and 8 s) also show that two calls of about 4,100 input tokens each come close to the 8,000-tokens-per-minute free tier.
+- Impact: medium. The design failed safely (nothing invented was saved), but the owner has to retry.
+- What could be improved: record which validation rule failed (without the content) so failures can be diagnosed, and send fewer passages to post drafting to lower token use.
+
+**F3. Offer terms changed while passing every check (Run 1, post_drafts).**
+- What failed: the posts turned "10% off all drinks with a valid student ID" into "10% off your first drink" and added "It's free to try".
+- Why: the automated checks compare quotes and dollar amounts. "10%" does appear in the documents, so the changed meaning was not caught.
+- Impact: medium. Owner approval before publishing is still required, which is where this would be caught.
+- What could be improved: a claim-level check that compares offer wording, not only numbers.
+
+**F4. Retrieval ranks the price list second (both runs, price_lookup).**
+- What failed: the passage with "$15" ranked 2nd (0.372) behind a business-brief passage (0.384).
+- Why: the whole price list is one long chunk, which dilutes its embedding; the brief passage mentions "day passes" directly.
+- Impact: low today, because generation reads the top passages, not only the first.
+- What could be improved: smaller chunks for price lists, or adding keyword matching to the similarity score.
+
+**Dec 7 strategy failures (team record).** Before commit `672f87c` ("Make strategy generation reliable on Groq's free tier"), all 4 Nexora strategy runs on December 7 failed: Groq rate limits, look-alike hyphens, quotes joined with "...", and document numbers used as success metrics. The fix changed `quoted_in`, `LOOKALIKES` and metric trimming in `backend/api/rag/schemas.py`, and rate-limit retries in `backend/api/rag/client.py`.
+
+### Before → change → after
+
+| Before | Change | After | Evidence |
+| --- | --- | --- | --- |
+| Dec 7: 4 of 4 Nexora strategy runs failed (team record) | Commit `672f87c`: accept look-alike punctuation and "..."-joined verbatim excerpts; trim document numbers from metrics; wait and retry on Groq rate limits | Dec 8: strategy succeeded in 3.6 s. Its answer contains a "..."-joined quote and non-breaking hyphens ("Wi‑Fi"), both accepted as verbatim | `nexora-v2-groq.json`, case strategy |
+| Local `qwen3:4b`: unanswerable invented a catering offer (2/10); answers took 40–55 s | Chat provider switched to Groq `openai/gpt-oss-120b` | unanswerable returned `needs_information` (10/10); restricted named both conflicts (9/10); answers took 1.1–3.9 s, post drafting 22.4 s with rate-limit waits | `nexora-v1-local-qwen3.json` vs `nexora-v2-groq.json` |
+| (Same change) Local post drafts were saved but misleading (4/10) | Same switch | Groq post drafting failed validation twice and saved nothing (2/10): safer, but not yet useful | same files, case post_drafts |
+
+The provider change worked for the most serious risk, invented offers, and for speed. It did not fix post drafting, which F2 tracks.
+
+### Evaluator correction
+
+After Run 2, two automated checks on the Groq strategy were false alarms from `run_eval` itself, not the app: it flagged "$300" (the owner's own budget from the goal) as an unlisted price, and it rejected a "..."-joined quote that the app accepts by design. Both checks were corrected to follow the app's rules, with tests added in `backend/api/tests/test_run_eval.py`. Re-checking the saved Run 2 output with the corrected checks passes all five strategy checks. The JSON files are kept exactly as generated.
+
+### Limitations
+
+- Five cases, one business and one run per configuration: results can vary between runs.
+- Groq's free tier (8,000 tokens per minute) adds waits; post drafting latency includes 17 s of them.
+- One reviewer scored quality.
+- Automated checks catch dollar amounts and banned words, not changed offer terms or invented percentages (F1, F3).
+- Both runs used the same embedding model, so retrieval results are identical by design.
+
+### Reproduce
+
+```bash
+set -a; source marketminds.env; set +a        # AI_CHAT_PROVIDER=groq and your own GROQ_API_KEY
+backend/.venv/bin/python backend/manage.py run_eval --output docs/evaluation/nexora-v3.json
+backend/.venv/bin/python backend/manage.py run_eval --case unanswerable --output docs/evaluation/one-case.json
+```
+Ollama must be running with `embeddinggemma` for indexing. Each full run takes about 6–8 minutes because of the pauses.
