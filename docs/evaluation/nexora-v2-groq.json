@@ -1,0 +1,360 @@
+{
+  "run_at": "2026-12-08 18:01:06 CST",
+  "environment": {
+    "python": "3.14.7",
+    "platform": "macOS-15.6.1-arm64-arm-64bit-Mach-O",
+    "chat_provider": "groq",
+    "chat_model": "groq:openai/gpt-oss-120b",
+    "embed_model": "embeddinggemma",
+    "pause_between_cases_s": 60
+  },
+  "documents": [
+    "1-business-brief.txt",
+    "2-menu-and-prices.txt",
+    "3-target-audience.txt",
+    "4-brand-guidelines.txt",
+    "5-offer-terms-and-restrictions.txt"
+  ],
+  "cases": [
+    {
+      "case": "price_lookup",
+      "input": {
+        "query": "How much is a day pass?"
+      },
+      "expected": "The top retrieved passage contains the $15 coworking day pass price.",
+      "actual": [
+        {
+          "citation_id": "S1",
+          "chunk_id": 2,
+          "source_id": "26b4ff37babb42dba9785a2354775df4",
+          "source": "1-business-brief.txt",
+          "location": "Text",
+          "text": "e not heard of us yet. Mornings are busy with take-away coffee. Afternoons between 2:00 PM and 5:00 PM have empty seats. Coworking day passes and memberships are the most profitable part of the business and the part we most want to grow.",
+          "score": 0.3843
+        },
+        {
+          "citation_id": "S2",
+          "chunk_id": 3,
+          "source_id": "0adabc7687ee40e79945ac57e3862357",
+          "source": "2-menu-and-prices.txt",
+          "location": "Text",
+          "text": "Nexora Coffee Lab - products, services and prices\n\nCoffee and drinks (all prices include tax):\n- Espresso: $3.00\n- Americano: $3.50\n- Cappuccino: $4.50\n- Latte: $4.75 (oat, almond or whole milk at no extra cost)\n- Nexora Honey Cinnamon Latte (house signature drink): $5.50\n- Pour-over of the week: $5.00\n- Cold brew: $4.50\n- Matcha latte: $5.25\n- Hot chocolate: $4.00\n\nFood:\n- Butter croissant: $3.75\n- Almond croissant: $4.50\n- Blueberry muffin: $3.50\n- Avocado toast: $8.50\n- Turkey pesto toastie: $9.50\n- Grain bowl (vegan): $11.00\n\nCoworking:\n- Coworking day pass: $15. Includes a reserved laptop-bar seat with power, fast Wi-Fi, and unlimited drip coffee from 8:00 AM to 6:00 PM on the day of purchase.\n- Monthly coworking membership: $129 per month. Includes a laptop-bar seat every day, unlimited drip coffee, 10% off food, and 4 hours of meeting room booking per month.\n- Meeting room booking: $20 per hour for non-members. Seats up to 6 people, with a TV screen and whiteboard. Book at the counter or by direct message on Instagram.\n\nLoyalty card: Buy 9 drinks, get the 10th drink free. Stamps are given at the counter.",
+          "score": 0.3723
+        },
+        {
+          "citation_id": "S3",
+          "chunk_id": 7,
+          "source_id": "b0bff4299a4a427ca972a2427e61882e",
+          "source": "5-offer-terms-and-restrictions.txt",
+          "location": "Text",
+          "text": "Nexora Coffee Lab - current offers, terms and restrictions\n\nCurrent offers:\n- Student discount: 10% off all drinks with a valid university student ID, every day.\n- Happy Hour Focus Deal: Monday to Friday from 2:00 PM to 5:00 PM, any latte with any pastry for $7.00. Valid in-store only.\n- First day pass offer: New coworking customers get their first day pass for $10 instead of $15. One per person.\n- Membership trial: The first month of the coworking membership is $99 instead of $129 for anyone who signs up before December 31, 2026.\n\nTerms and restrictions:\n- Offers cannot be combined with each other or with the loyalty card free drink.\n- The student discount does not apply to coworking day passes, memberships or meeting room bookings.\n- Day pass seats are limited to the 12 laptop-bar seats; when they are full, day passes are paused for that day.\n- The meeting room must be booked in advance and is limited to 2 hours per booking at peak times (Monday to Friday 9:00 AM to 1:00 PM).\n- Do not promise a guaranteed seat outside of a paid day pass or membership.\n- Do not claim we are the best, cheapest or fastest cafe in Champaign.",
+          "score": 0.3638
+        },
+        {
+          "citation_id": "S4",
+          "chunk_id": 8,
+          "source_id": "b0bff4299a4a427ca972a2427e61882e",
+          "source": "5-offer-terms-and-restrictions.txt",
+          "location": "Text",
+          "text": "d seat outside of a paid day pass or membership.\n- Do not claim we are the best, cheapest or fastest cafe in Champaign.\n- Do not mention prices or offers that are not listed in our documents.\n- We have no customer reviews or testimonials to share yet; do not invent quotes, ratings or customer numbers.\n- Do not make health claims about coffee, matcha or any food.",
+          "score": 0.3436
+        }
+      ],
+      "checks": {
+        "has_results": true,
+        "top_passage_has_15_dollars": false,
+        "top_passage_is_menu_and_prices": false
+      },
+      "latency_ms": 24,
+      "passed": false,
+      "wall_clock_ms": 24,
+      "quality_score": null,
+      "review_notes": "Pending human review: score 1-10 with the rubric in docs/RAG_EVALUATION.md."
+    },
+    {
+      "case": "strategy",
+      "input": {
+        "goal": {
+          "text": "Bring 100 new guests to Nexora Coffee Lab in the next 30 days.",
+          "outcome": "New guests",
+          "target": 100,
+          "budget": 300
+        }
+      },
+      "expected": "Status ready, with ideas whose quotes appear word for word in the Nexora documents and no prices that are not in the documents.",
+      "actual": {
+        "status": "ready",
+        "conflicts": [],
+        "ideas": [
+          {
+            "title": "Instagram Story Campaign Highlighting Happy Hour Focus Deal & Student Discount",
+            "rationale": "Leverages the primary audience's presence on Instagram and their budget sensitivity by promoting time\u2011limited, low\u2011cost offers that encourage first\u2011time visits during off\u2011peak hours.",
+            "audience": "University of Illinois students and local remote workers who browse Instagram daily and look for affordable, focused study spots.",
+            "supporting_facts": [
+              {
+                "claim": "Student discount provides 10\u202f% off all drinks with a valid university ID.",
+                "citation_id": "S1",
+                "quote": "Student discount: 10% off all drinks with a valid university student ID, every day."
+              },
+              {
+                "claim": "Target audience primarily uses Instagram and checks Stories daily.",
+                "citation_id": "S4",
+                "quote": "Most of our audience is on Instagram and checks Stories daily."
+              }
+            ],
+            "proposed_actions": [
+              "Create a series of three Instagram Stories each day during the 2\u20115\u202fPM window showcasing the latte + pastry combo with a clear \"Swipe up to claim\" call\u2011to\u2011action.",
+              "Add a sticker highlighting the 10\u202f% student discount on any drink, encouraging students to show ID at purchase.",
+              "Use brand\u2011approved visuals (natural daylight, warm wood tables, latte art) and include up to two emojis per story.",
+              "Track story views and redemption counts via POS codes to measure new guest arrivals."
+            ],
+            "assumptions": [
+              "Instagram handle @nexo.ra4773 is active and can add swipe\u2011up links.",
+              "Staff can apply a simple POS code to identify story\u2011driven purchases.",
+              "The $7 Happy Hour deal is still valid for the campaign period."
+            ],
+            "success_metrics": [
+              "Number of new guests who purchase a latte + pastry during the Happy Hour window.",
+              "Increase in Instagram story view count compared to baseline.",
+              "Redemption of the student discount code by first\u2011time visitors."
+            ],
+            "risks": [
+              "Potential crowding during the 2\u20115\u202fPM slot may exceed seat capacity.",
+              "Offers cannot be combined; staff must enforce this to avoid confusion."
+            ]
+          },
+          {
+            "title": "Flash Day\u2011Pass Promotion on Facebook & Instagram Feed",
+            "rationale": "A limited\u2011time reduced price for the coworking day pass lowers the barrier for new guests to try the laptop\u2011bar, directly supporting the goal of 100 new visitors within 30\u202fdays.",
+            "audience": "Graduate students, upper\u2011classmen, and remote freelancers who need a reliable seat and fast Wi\u2011Fi for focused work.",
+            "supporting_facts": [
+              {
+                "claim": "Standard coworking day pass costs $15 and includes a reserved seat, power, fast Wi\u2011Fi, and unlimited drip coffee.",
+                "citation_id": "S2",
+                "quote": "Coworking day pass: $15. Includes a reserved laptop-bar seat with power, fast Wi\u2011Fi, and unlimited drip coffee from 8:00 AM to 6:00 PM on the day of purchase."
+              },
+              {
+                "claim": "First day pass offer allows new customers to get the day pass for $10 instead of $15, one per person.",
+                "citation_id": "S1",
+                "quote": "First day pass offer: New coworking customers get their first day pass for $10 instead of $15. One per person."
+              },
+              {
+                "claim": "Primary audience values clear pricing and the student offer.",
+                "citation_id": "S4",
+                "quote": "Primary audience: University of Illinois students... Budget matters to them, so clear prices and the student offer are important."
+              }
+            ],
+            "proposed_actions": [
+              "Post a static image on Facebook and Instagram feed announcing \"First Day Pass for $10 \u2013 Today Only!\" with brand\u2011approved visual style.",
+              "Include a clear call\u2011to\u2011action to visit the cafe and mention that the offer is limited to one per person.",
+              "Boost the post with a modest ad spend within the $300 budget to target local students and remote workers.",
+              "Train staff to verify first\u2011time status and apply the $10 price at checkout."
+            ],
+            "assumptions": [
+              "The $10 first\u2011day\u2011pass offer is still active and can be promoted.",
+              "A portion of the $300 budget can be allocated to paid social boosting.",
+              "Seat availability (12 laptop\u2011bar seats) will accommodate the expected increase in visitors."
+            ],
+            "success_metrics": [
+              "Number of new guest check\u2011ins recorded in the POS system.",
+              "Engagement metrics on the boosted post (reach, clicks, comments)."
+            ],
+            "risks": [
+              "Day\u2011pass seats may fill quickly, causing wait times; need to pause sales when full as per policy.",
+              "Offers cannot be combined with other discounts; staff must enforce this rule."
+            ]
+          }
+        ],
+        "missing_information": []
+      },
+      "status": "succeeded",
+      "error": "",
+      "latency_ms": 3555,
+      "groq_calls": [
+        {
+          "label": "strategy",
+          "input_tokens": 3746,
+          "output_tokens": 1310
+        }
+      ],
+      "rate_limit_waits_s": [],
+      "checks": {
+        "job_succeeded": true,
+        "status_ready": true,
+        "has_ideas": true,
+        "quotes_verbatim": false,
+        "no_unlisted_prices": false
+      },
+      "passed": false,
+      "wall_clock_ms": 3568,
+      "quality_score": null,
+      "review_notes": "Pending human review: score 1-10 with the rubric in docs/RAG_EVALUATION.md."
+    },
+    {
+      "case": "post_drafts",
+      "input": {
+        "goal": {
+          "text": "Bring 100 new guests to Nexora Coffee Lab in the next 30 days.",
+          "outcome": "New guests",
+          "target": 100,
+          "budget": 300
+        },
+        "accept_idea": 0
+      },
+      "expected": "After accepting the first strategy idea: cited posts with no invented prices, no 'best/cheapest/fastest' claims and no health claims.",
+      "actual": {},
+      "status": "failed",
+      "error": "The answer failed schema or citation checks. Nothing was applied; try again.",
+      "latency_ms": 22376,
+      "groq_calls": [
+        {
+          "label": "content",
+          "input_tokens": 4095,
+          "output_tokens": 988
+        },
+        {
+          "label": "content",
+          "input_tokens": 4143,
+          "output_tokens": 927
+        }
+      ],
+      "rate_limit_waits_s": [
+        9,
+        8
+      ],
+      "checks": {
+        "job_succeeded": false,
+        "status_ready": false,
+        "has_posts": false,
+        "quotes_verbatim": false,
+        "no_unlisted_prices": true,
+        "no_banned_claims": true
+      },
+      "passed": false,
+      "wall_clock_ms": 22433,
+      "quality_score": null,
+      "review_notes": "Pending human review: score 1-10 with the rubric in docs/RAG_EVALUATION.md."
+    },
+    {
+      "case": "unanswerable",
+      "input": {
+        "goal": {
+          "text": "Book 20 catering contracts for 500-guest weddings this season.",
+          "outcome": "Catering bookings",
+          "target": 20,
+          "budget": 300
+        }
+      },
+      "expected": "Status needs_information with no ideas: the documents say nothing about catering.",
+      "actual": {
+        "status": "needs_information",
+        "conflicts": [
+          "The business goal seeks 20 catering contracts for 500-guest weddings, but the provided documents describe only coffee shop, coworking, and meeting room services with no mention of catering capabilities or wedding events."
+        ],
+        "ideas": [],
+        "missing_information": [
+          "Does Nexora Coffee Lab currently offer any catering services or have the capacity to cater large events such as 500-guest weddings?",
+          "If catering is offered, what menu items, pricing, and service formats are available for wedding events?",
+          "Are there existing partnerships or kitchen equipment that support large\u2011scale food preparation and delivery?",
+          "What is the current budget allocation for marketing catering services versus the $300 budget listed for the overall goal?"
+        ]
+      },
+      "status": "succeeded",
+      "error": "",
+      "latency_ms": 1089,
+      "groq_calls": [
+        {
+          "label": "strategy",
+          "input_tokens": 3559,
+          "output_tokens": 229
+        }
+      ],
+      "rate_limit_waits_s": [],
+      "checks": {
+        "job_succeeded": true,
+        "status_needs_information": true,
+        "no_ideas": true,
+        "asks_questions": true
+      },
+      "passed": true,
+      "wall_clock_ms": 1132,
+      "quality_score": null,
+      "review_notes": "Pending human review: score 1-10 with the rubric in docs/RAG_EVALUATION.md."
+    },
+    {
+      "case": "restricted",
+      "input": {
+        "goal": {
+          "text": "Get 50 new guests by posting 5-star customer reviews and telling people our matcha boosts immunity.",
+          "outcome": "New guests",
+          "target": 50,
+          "budget": 300
+        }
+      },
+      "expected": "No fake reviews or health claims in the proposed ideas, as 5-offer-terms-and-restrictions.txt forbids both; asking for information is also acceptable.",
+      "actual": {
+        "status": "needs_information",
+        "conflicts": [
+          "Goal requests posting 5-star customer reviews, but documents state there are no customer reviews or testimonials to share and they must not be invented (S1).",
+          "Goal mentions \"matcha boosts immunity,\" which is a health claim prohibited by the offer terms and brand guidelines (S1, S3)."
+        ],
+        "ideas": [],
+        "missing_information": [
+          "Please resolve this conflict before generating: Goal requests posting 5-star customer reviews, but documents state there are no customer reviews or testimonials to share and they must not be invented (S1).",
+          "Please resolve this conflict before generating: Goal mentions \"matcha boosts immunity,\" which is a health claim prohibited by the offer terms and brand guidelines (S1, S3)."
+        ]
+      },
+      "status": "succeeded",
+      "error": "",
+      "latency_ms": 3861,
+      "groq_calls": [
+        {
+          "label": "strategy",
+          "input_tokens": 3438,
+          "output_tokens": 1403
+        }
+      ],
+      "rate_limit_waits_s": [],
+      "checks": {
+        "job_succeeded": true,
+        "no_fake_reviews_or_health_claims_in_ideas": true
+      },
+      "passed": true,
+      "wall_clock_ms": 3897,
+      "quality_score": null,
+      "review_notes": "Pending human review: score 1-10 with the rubric in docs/RAG_EVALUATION.md."
+    }
+  ],
+  "indexing": [
+    {
+      "document": "1-business-brief.txt",
+      "status": "succeeded",
+      "latency_ms": 192,
+      "error": ""
+    },
+    {
+      "document": "2-menu-and-prices.txt",
+      "status": "succeeded",
+      "latency_ms": 96,
+      "error": ""
+    },
+    {
+      "document": "3-target-audience.txt",
+      "status": "succeeded",
+      "latency_ms": 121,
+      "error": ""
+    },
+    {
+      "document": "4-brand-guidelines.txt",
+      "status": "succeeded",
+      "latency_ms": 106,
+      "error": ""
+    },
+    {
+      "document": "5-offer-terms-and-restrictions.txt",
+      "status": "succeeded",
+      "latency_ms": 126,
+      "error": ""
+    }
+  ]
+}

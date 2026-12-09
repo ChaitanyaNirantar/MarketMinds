@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import account, views, rag_views
+from . import account, exports, views, rag_views
 
 urlpatterns = [
     path("campaigns/<str:campaign_id>/plan", rag_views.campaign_plan),
@@ -43,4 +43,6 @@ urlpatterns = [
     path("results", views.save_results),
     path("recommendation/accept", views.accept_recommendation),
     path("recommendation/dismiss", views.dismiss_recommendation),
+    path("export/posts.csv", exports.posts_csv),
+    path("export/results.csv", exports.results_csv),
 ]
