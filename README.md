@@ -6,8 +6,8 @@
 Goal → Strategy → Campaign → Content → Approval → Publish or export → Results → Learn → Next goal
 ```
 
-> **Live site:** _Aagam to add the Render URL here._ The free Render tier sleeps when idle, so the first load can take about a minute.
-> **Demo login:** log in to the live site with the seeded demo account, or ask the team for the Nexora test account. Passwords are never stored in this repository.
+> **Hosted showcase:** [marketminds-showcase.onrender.com](https://marketminds-showcase.onrender.com). The deployment PR records a working site; it currently serves the teammate fork, not necessarily this submission commit. Free hosting sleeps and loses local data on restart. See [deployment evidence and limitations](docs/DEPLOYMENT.md).
+> **Start here:** follow the local setup below, create your own account and upload the included fictional documents. No seeded business, fixed user ID or sample account is required. See the [submission checklist](docs/SUBMISSION.md).
 
 ## The problem
 
@@ -44,28 +44,28 @@ It is also judged by business outcomes (leads, members, bookings), not likes.
 
 | Concern | Choice |
 | --- | --- |
-| UI | React 18 + TypeScript + Vite 5 + Tailwind CSS 3 |
+| UI | React 18 + TypeScript + Vite 7 + Tailwind CSS 3 |
 | Server pages | Django templates (`backend/web/`) |
-| API | Django 5.1 + Django REST Framework 3.15, token authentication |
+| API | Django 5.2 + Django REST Framework 3.18, token authentication |
 | Database | SQLite (`backend/db.sqlite3`, created on first run) |
 | AI | Groq `openai/gpt-oss-120b` for text, `embeddinggemma` for search, Cloudflare Workers AI FLUX.2 for optional post images. See [README_AI.md](README_AI.md) |
 
-## Quick start (macOS)
+## Quick start (macOS / Linux)
 
 Everything runs on your own machine with your own keys; nothing secret is in the repository.
 
-1. Install **Python 3.10+**, **Node.js 18.18+** and **[Ollama](https://ollama.com)** (used for document search), then run `ollama pull embeddinggemma`. Get a free Groq key at https://console.groq.com/keys.
+1. Install **Python 3.12**, **Node.js 22.12+** and **[Ollama](https://ollama.com)** (used for document search), then run `ollama pull embeddinggemma`. Get a free Groq key at https://console.groq.com/keys.
 2. One-time setup in the repository folder:
 
    ```bash
    python3 -m venv backend/.venv
    backend/.venv/bin/pip install -r backend/requirements.txt
-   npm install
+   npm ci
    cp .env.example marketminds.env
    ```
 
 3. In `marketminds.env`, set `AI_CHAT_PROVIDER=groq` and paste your key after `GROQ_API_KEY=`. `marketminds.env` is Git-ignored; never commit it.
-4. Start everything (Ollama, API, AI worker, website) with one command, or double-click the file in Finder:
+4. On macOS, start everything (Ollama, API, AI worker, website) with one command, or double-click the file in Finder. On Linux, use the manual commands below after running `backend/.venv/bin/python backend/manage.py migrate`:
 
    ```bash
    ./start-marketminds.command
@@ -82,12 +82,43 @@ Everything runs on your own machine with your own keys; nothing secret is in the
 
    Log in as `nexora@nexoracoffee.test` with that password.
 
+## Windows (PowerShell)
+
+Install Python 3.12, Node.js 22.12+ and Ollama. From a fresh clone:
+
+```powershell
+python -m venv backend/.venv
+backend/.venv/Scripts/python -m pip install -r requirements.txt
+npm ci
+Copy-Item .env.example marketminds.env
+ollama pull embeddinggemma
+```
+
+Edit `marketminds.env`. For Groq, set `AI_CHAT_PROVIDER=groq` and your own `GROQ_API_KEY`. For fully local text generation, keep `AI_CHAT_PROVIDER=ollama` and run `ollama pull qwen3:4b`. Keep Ollama running, then run `./start-marketminds.ps1`.
+
+Alternatively, open three PowerShell terminals in the repository root and dot-source `. ./scripts/load-env.ps1` in each. Run `backend/.venv/Scripts/python backend/manage.py migrate` once, then start these separately:
+
+```powershell
+backend/.venv/Scripts/python backend/manage.py runserver 127.0.0.1:8000
+backend/.venv/Scripts/python backend/manage.py run_ai_worker
+npm run dev
+```
+
+The launcher parses environment values without executing the file. It starts no sample accounts and keeps API/worker logs under the ignored `logs/` directory. Document extraction retains its wall timeout on Windows; Unix CPU limits and Linux memory limits are unavailable there.
+
 ## Environment variables
 
 Set these in `marketminds.env` (copied from `.env.example`). The file is not loaded automatically: `start-marketminds.command` loads it, and for manual commands run `set -a; source marketminds.env; set +a` first.
 
 | Variable | Meaning |
 | --- | --- |
+| `DJANGO_DEBUG`, `DJANGO_SECRET_KEY` | Local defaults are debug on and a development key. Production requires debug off and a strong, private key |
+| `DJANGO_ALLOWED_HOSTS` / `ALLOWED_HOSTS` | Comma-separated hostnames; Render adds its exact service hostname automatically |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` / `CSRF_TRUSTED_ORIGINS` | Trusted HTTPS origins for production forms |
+| `DJANGO_TRUST_PROXY` | Set to `1` only behind a trusted TLS proxy; Render is detected automatically |
+| `EMBED_PROVIDER`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Local Ollama by default; hosted Cloudflare embeddings require server credentials and send chunks/queries externally |
+| `MARKETMINDS_SEED_SAMPLES` | Optional hosted sample accounts (`0` by default); unrelated to normal signup and uploads |
+| `MARKETMINDS_DEMO_RESET` | Local reset API opt-in (`0` by default); always blocked with debug off |
 | `AI_CHAT_PROVIDER` | `groq` (hosted, fast; the deployed setting) or `ollama` (local, private, slower) |
 | `GROQ_API_KEY` | Your own Groq key; required when the provider is `groq` |
 | `GROQ_CHAT_MODEL` | Groq model, default `openai/gpt-oss-120b` |
@@ -144,10 +175,14 @@ Every AI answer is checked before you see it: quotes must be copied word for wor
 ## Tests and evaluation
 
 ```bash
-backend/.venv/bin/python backend/manage.py test api                      # automated tests (AI calls are mocked)
+backend/.venv/bin/python backend/manage.py test api web                  # automated tests (AI calls are mocked)
+backend/.venv/bin/python -m unittest discover -s scripts -p test_deployment.py
+backend/.venv/bin/python backend/manage.py makemigrations --check --dry-run
 backend/.venv/bin/python backend/manage.py run_eval --output docs/evaluation/new-run.json   # real AI evaluation
 npm run build                                                            # type-check and production build
 ```
+
+On Windows, replace `backend/.venv/bin/python` with `backend/.venv/Scripts/python`. CI runs the offline checks on both Windows and Linux.
 
 `run_eval` uses real models in a temporary database and never overwrites a report. Results and failure analysis: [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md). Deployment, costs and scaling: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 

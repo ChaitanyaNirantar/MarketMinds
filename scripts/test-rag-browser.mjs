@@ -21,7 +21,8 @@ try {
   await page.setViewport({ width: 1440, height: 1000 });
   await page.goto('http://127.0.0.1:5178/login');
   await clickText('button', 'Sign up');
-  await page.type('input[placeholder="Iron Peak Fitness"]', 'Harbor Yoga Browser Test');
+  await page.waitForSelector('input[placeholder="e.g. Northside Barber Co."]');
+  await page.type('input[placeholder="e.g. Northside Barber Co."]', 'Harbor Yoga Browser Test');
   await page.type('input[type="email"]', `rag-${randomUUID()}@example.com`);
   await page.type('input[type="password"]', randomUUID());
   await clickText('button', 'Create account');

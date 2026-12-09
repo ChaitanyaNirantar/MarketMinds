@@ -1,5 +1,5 @@
 """Basic process-local abuse protection; use a shared cache for multiple servers."""
-from rest_framework.throttling import SimpleRateThrottle
+from rest_framework.throttling import SimpleRateThrottle, UserRateThrottle
 
 
 class LoginThrottle(SimpleRateThrottle):
@@ -11,3 +11,11 @@ class LoginThrottle(SimpleRateThrottle):
 
 class SignupThrottle(LoginThrottle):
     scope = "signup"
+
+
+class AIThrottle(UserRateThrottle):
+    scope = "ai"
+
+    def allow_request(self, request, view):
+        # Polling must not consume the generation quota.
+        return request.method != "POST" or super().allow_request(request, view)
