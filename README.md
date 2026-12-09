@@ -1,6 +1,6 @@
 # MarketMinds
 
-**Live URL:** https://marketminds-showcase.onrender.com — service created; first deployment and live verification pending. See [deployment details](docs/DEPLOYMENT.md#1-live-service-and-render-setup-aagam).
+**Live URL:** https://marketminds-showcase.onrender.com — live; health endpoint and login assets verified December 8, 2026. See [deployment details](docs/DEPLOYMENT.md#1-live-service-and-render-setup-aagam).
 
 **AI Marketing Manager for small businesses.** Turn a plain-language marketing goal into a strategy, a campaign, and approved posts, then measure it by leads and members instead of likes and use what you learn to plan the next campaign.
 

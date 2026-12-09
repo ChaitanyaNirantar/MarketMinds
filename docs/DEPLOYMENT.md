@@ -2,11 +2,11 @@
 
 ## 1. Live service and Render setup (Aagam)
 
-**Live URL:** https://marketminds-showcase.onrender.com — provisioned December 8, 2026; first deployment and live verification pending.
+**Live URL:** https://marketminds-showcase.onrender.com — live and verified December 8, 2026 (CST). Health JSON, React login page, JavaScript and CSS returned HTTP 200.
 
 Service: `srv-dccaccu8bjmc73dv1k2g`, My Workspace, Ohio, free plan. [Render dashboard](https://dashboard.render.com/web/srv-dccaccu8bjmc73dv1k2g). The showcase currently deploys `aagamshah15/MarketMinds`, branch `codex/main-deployment`, with automatic deployment on commits. This branch starts from team main and adds the deployment changes below. After review and merge, switch Render to the team repository/main. The checked-in Blueprint targets that final main setup. Set the service health-check path to `/api/health` in Render Settings; direct service creation did not expose that option.
 
-Local validation: 85 Django tests and seven deployment regression tests passed; frontend build, migration drift check, and production subprocess smoke check passed. Local startup to health was 2.521 seconds; this is **not** a Render cold-start measurement. Docker image build, live inference, and Render memory measurements remain pending.
+Local validation: 85 Django tests and seven deployment regression tests passed; frontend build, migration drift check, and production subprocess smoke check passed. Local startup to health was 2.521 seconds; this is **not** a Render cold-start measurement. Render Docker image build succeeded. Live AI inference remains unverified; measured Render memory and cold-start evidence is below.
 
 ### Source and architecture
 
@@ -80,10 +80,12 @@ The production settings enable secure session/CSRF cookies, HTTPS redirects and 
 | Render plan allocation | Free web service: **512 MB RAM, 0.1 CPU**. This is the plan allowance, not measured application usage. |
 | Idle sleep | Render documents sleep after **15 minutes** without inbound traffic. |
 | Provider startup guidance | Render estimates about **one minute** to wake. This is not a MarketMinds measurement. Startup migrations, sample seeding and re-indexing can add time. |
-| Measured cold start | **Not measured: no live service yet.** |
-| Measured idle memory | **Not measured: no live service yet.** |
-| Measured peak memory during indexing/generation | **Not measured: no live service yet.** |
-| Measured hosted strategy latency | **Not measured: server keys and live run required.** |
+| Measured cold start | **66.911 seconds** from first wake request to valid application health JSON; **68.376 seconds** to React login HTML. One trial, started `2026-12-09T01:21:08.054738Z` (December 8 CST). Login HTML check does not measure browser rendering or AI readiness. |
+| Measured idle memory | **124.9–125.4 MiB** (130,969,600–131,497,980 bytes), 11 Render samples at 60-second resolution from `2026-12-09T01:08:00Z` through `01:18:00Z`. Approximately 24.4–24.5% of the reported 512 MiB limit. |
+| Measured peak memory during indexing/generation | **Not measured under a controlled indexing/generation workload.** Idle samples are not a workload peak. |
+| Measured hosted strategy latency | **Not measured: live strategy run required.** Server variable names are present, but that alone does not validate provider credentials. |
+
+Measurement evidence: deployed commit `71bc5d85fabd2c9ebeffb3d0e7f94ab70a82a097`, free plan, Ohio. Idle samples came from instance ending `p2wjx`. Its last logged inbound request was `01:04:43Z`; Gunicorn received SIGTERM at `01:19:42Z` and shut down at `01:19:43Z`. The first timed request was sent after this confirmed idle shutdown; four health attempts were needed. The wake created a new instance ending `qtqb8`. Timing used a monotonic client clock, 20-second per-request timeout and two-second retry gaps, so it measures observed user wait rather than exact process-ready time. No secrets were captured.
 
 Measurement procedure: record the deployed commit, plan, UTC timestamp and sample count. Let the service sleep without polling it. Time from the first request until `/api/health` returns the application's JSON, not Render's loading page. Also record when a real browser can use the app. In Render Metrics, record the stable idle memory after startup and the peak during a TXT/PDF indexing and strategy run. Report these separately. Do not substitute the plan's 512 MB limit, local Mac RSS or model-inference time for actual Render measurements.
 
