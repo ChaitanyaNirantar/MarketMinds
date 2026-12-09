@@ -1,0 +1,2 @@
+# Keep Python dependency versions in backend/requirements.txt.
+-r backend/requirements.txt

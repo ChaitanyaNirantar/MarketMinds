@@ -20,7 +20,7 @@ CATEGORIES = {"brief", "products", "audience", "brand", "constraints", "general"
 
 
 def active_sources(business):
-    return business.sources.filter(status="Indexed", file__gt="", embedding_model=settings.OLLAMA_EMBED_MODEL)
+    return business.sources.filter(status="Indexed", file__gt="", embedding_model=settings.EMBED_MODEL)
 
 
 def readiness(business):
@@ -135,7 +135,7 @@ def index_source(job):
         source.indexed_chunks.all().delete()
         KnowledgeChunk.objects.bulk_create(records)
         KnowledgeSource.objects.filter(pk=source.pk).update(status="Indexed", chunks=len(records), progress=100,
-                                                          embedding_model=settings.OLLAMA_EMBED_MODEL, error="")
+                                                          embedding_model=settings.EMBED_MODEL, error="")
         AIJob.objects.filter(pk=job.pk).update(status="succeeded", stage="Indexed", updated_at=timezone.now())
 
 

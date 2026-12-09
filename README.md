@@ -1,12 +1,14 @@
 # MarketMinds
 
+**Live URL:** https://marketminds-showcase.onrender.com — health endpoint and login assets verified December 8, 2026. See [deployment details](docs/DEPLOYMENT.md#1-live-service-and-render-setup-aagam).
+
 **An AI marketing manager for small businesses.** The owner states a goal in plain language. MarketMinds turns it into a strategy, a campaign and ready-to-approve posts, all grounded in the business's own documents, then measures the campaign by leads and members instead of likes, and uses what it learns to plan the next one.
 
 ```
 Goal → Strategy → Campaign → Content → Approval → Publish or export → Results → Learn → Next goal
 ```
 
-> **Live site:** _Aagam to add the Render URL here._ The free Render tier sleeps when idle, so the first load can take about a minute.
+> The free Render tier sleeps when idle. One measured cold start took 66.9 seconds to return healthy app JSON; see the deployment guide for measurement conditions.
 > **Demo login:** log in to the live site with the seeded demo account, or ask the team for the Nexora test account. Passwords are never stored in this repository.
 
 ## The problem
@@ -48,7 +50,7 @@ It is also judged by business outcomes (leads, members, bookings), not likes.
 | Server pages | Django templates (`backend/web/`) |
 | API | Django 5.1 + Django REST Framework 3.15, token authentication |
 | Database | SQLite (`backend/db.sqlite3`, created on first run) |
-| AI | Groq `openai/gpt-oss-120b` for text, `embeddinggemma` for search, Cloudflare Workers AI FLUX.2 for optional post images. See [README_AI.md](README_AI.md) |
+| AI | Groq `openai/gpt-oss-120b` for text, local `embeddinggemma` or hosted Cloudflare embeddings for search, Cloudflare Workers AI FLUX.2 for optional post images. See [README_AI.md](README_AI.md) |
 
 ## Quick start (macOS)
 
@@ -99,6 +101,8 @@ Set these in `marketminds.env` (copied from `.env.example`). The file is not loa
 | `NEXORA_LOGIN_PASSWORD` | Password for the Nexora test account created by `seed_nexora` |
 | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_CONFIG_ID`, `PUBLIC_APP_URL` | Optional Instagram connect (Meta app details and the public address) |
 | `CLOUDFLARE_IMAGE_MODEL` | Model for optional AI post images; each owner enters their own Cloudflare key in the app |
+
+Hosted deployment sets `EMBED_PROVIDER=cloudflare`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`; local development defaults to Ollama. Cloudflare receives document chunks and search queries; Groq receives retrieved passages and business context. See [deployment environment variables](docs/DEPLOYMENT.md#render-environment-variables).
 
 ## Database setup
 
@@ -169,3 +173,5 @@ scripts/               start scripts, evaluation and browser test scripts
 - No OCR, DOCX or website ingestion.
 - The local setup uses SQLite and a single AI worker; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for what changes in production.
 - Groq's free tier allows 8,000 tokens per minute, so back-to-back AI requests can wait for the rate limit.
+
+The free Render demo uses ephemeral SQLite/upload storage: data resets after sleep, restart or redeploy. Production requires private environment secrets; local development retains debug defaults.

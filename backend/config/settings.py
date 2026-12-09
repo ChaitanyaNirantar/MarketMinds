@@ -1,10 +1,29 @@
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = "dev-only-marketminds-not-for-production"
-DEBUG = True
-ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY when DJANGO_DEBUG=0.")
+    SECRET_KEY = "dev-only-marketminds-not-for-production"
+if not DEBUG and (len(SECRET_KEY) < 50 or len(set(SECRET_KEY)) < 5 or SECRET_KEY.startswith(("dev-only-", "django-insecure-"))):
+    raise ImproperlyConfigured("Production requires a random DJANGO_SECRET_KEY of at least 50 characters.")
+ALLOWED_HOSTS = [host.strip() for host in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if host.strip()]
+if os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
+    ALLOWED_HOSTS.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()]
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Set only behind Render's trusted TLS proxy, which sets this header.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 3600
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -22,6 +41,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -69,7 +89,13 @@ TIME_ZONE = "America/Chicago"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+WHITENOISE_ROOT = BASE_DIR.parent / "dist"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 
 # Server-rendered pages (the "web" app) use Django's session login; the React app uses API tokens.
 LOGIN_URL = "/accounts/login/"
@@ -84,8 +110,12 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:4173",
 ]
 CORS_ALLOW_CREDENTIALS = True
+if not DEBUG:
+    CORS_ALLOWED_ORIGINS = []
+    CORS_ALLOW_CREDENTIALS = False
 
 REST_FRAMEWORK = {
+    "DEFAULT_THROTTLE_RATES": {"login": "1000/min" if DEBUG else "10/min", "ai": "1000/hour" if DEBUG else "20/hour"},
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.TokenAuthentication",
     ],
@@ -95,15 +125,19 @@ REST_FRAMEWORK = {
 }
 
 # Local inference and private uploads. Never serve this directory as public MEDIA_URL.
-import os
 MEDIA_ROOT = Path(os.environ.get("MARKETMINDS_MEDIA_ROOT", BASE_DIR / "private_uploads"))
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_EMBED_MODEL = os.environ.get("OLLAMA_EMBED_MODEL", "embeddinggemma")
+EMBED_PROVIDER = os.environ.get("EMBED_PROVIDER", "ollama").strip().lower()
+CLOUDFLARE_EMBED_MODEL = os.environ.get("CLOUDFLARE_EMBED_MODEL", "@cf/baai/bge-base-en-v1.5")
+CLOUDFLARE_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+CLOUDFLARE_API_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+EMBED_MODEL = CLOUDFLARE_EMBED_MODEL if EMBED_PROVIDER == "cloudflare" else OLLAMA_EMBED_MODEL
 OLLAMA_CHAT_MODEL = os.environ.get("OLLAMA_CHAT_MODEL", "qwen3:4b")
 AI_TIMEOUT_SECONDS = int(os.environ.get("AI_TIMEOUT_SECONDS", "120"))
 # Text generation provider: "ollama" (local, default) or "groq" (hosted; retrieved
-# document passages and business context are sent to Groq). Embeddings always stay
-# on local Ollama, so document indexing and search never leave the machine.
+# document passages and business context are sent to Groq). With Cloudflare
+# embeddings, document chunks and search queries also leave the machine.
 AI_CHAT_PROVIDER = os.environ.get("AI_CHAT_PROVIDER", "ollama").strip().lower()
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 GROQ_CHAT_MODEL = os.environ.get("GROQ_CHAT_MODEL", "openai/gpt-oss-120b")
@@ -129,4 +163,5 @@ if os.environ.get("MARKETMINDS_DATABASE"):
 # App messages (Groq token usage, Meta refusals) go to the server and worker logs.
 LOGGING = {"version": 1, "disable_existing_loggers": False,
            "handlers": {"console": {"class": "logging.StreamHandler"}},
-           "loggers": {"api": {"handlers": ["console"], "level": "INFO"}}}
+           "loggers": {"api": {"handlers": ["console"], "level": "INFO"},
+                       "django": {"handlers": ["console"], "level": "WARNING"}}}
