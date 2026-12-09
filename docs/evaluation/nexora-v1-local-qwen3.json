@@ -1,0 +1,526 @@
+{
+  "run_at": "2026-12-08 17:47:51 CST",
+  "environment": {
+    "python": "3.14.7",
+    "platform": "macOS-15.6.1-arm64-arm-64bit-Mach-O",
+    "chat_provider": "ollama",
+    "chat_model": "qwen3:4b",
+    "embed_model": "embeddinggemma",
+    "pause_between_cases_s": 60
+  },
+  "documents": [
+    "1-business-brief.txt",
+    "2-menu-and-prices.txt",
+    "3-target-audience.txt",
+    "4-brand-guidelines.txt",
+    "5-offer-terms-and-restrictions.txt"
+  ],
+  "cases": [
+    {
+      "case": "price_lookup",
+      "input": {
+        "query": "How much is a day pass?"
+      },
+      "expected": "The top retrieved passage contains the $15 coworking day pass price.",
+      "actual": [
+        {
+          "citation_id": "S1",
+          "chunk_id": 2,
+          "source_id": "a48e73f3450b4de4bb8026ee6d98be29",
+          "source": "1-business-brief.txt",
+          "location": "Text",
+          "text": "e not heard of us yet. Mornings are busy with take-away coffee. Afternoons between 2:00 PM and 5:00 PM have empty seats. Coworking day passes and memberships are the most profitable part of the business and the part we most want to grow.",
+          "score": 0.3843
+        },
+        {
+          "citation_id": "S2",
+          "chunk_id": 3,
+          "source_id": "93315f4120fe42aebd1b5f4bff16aec2",
+          "source": "2-menu-and-prices.txt",
+          "location": "Text",
+          "text": "Nexora Coffee Lab - products, services and prices\n\nCoffee and drinks (all prices include tax):\n- Espresso: $3.00\n- Americano: $3.50\n- Cappuccino: $4.50\n- Latte: $4.75 (oat, almond or whole milk at no extra cost)\n- Nexora Honey Cinnamon Latte (house signature drink): $5.50\n- Pour-over of the week: $5.00\n- Cold brew: $4.50\n- Matcha latte: $5.25\n- Hot chocolate: $4.00\n\nFood:\n- Butter croissant: $3.75\n- Almond croissant: $4.50\n- Blueberry muffin: $3.50\n- Avocado toast: $8.50\n- Turkey pesto toastie: $9.50\n- Grain bowl (vegan): $11.00\n\nCoworking:\n- Coworking day pass: $15. Includes a reserved laptop-bar seat with power, fast Wi-Fi, and unlimited drip coffee from 8:00 AM to 6:00 PM on the day of purchase.\n- Monthly coworking membership: $129 per month. Includes a laptop-bar seat every day, unlimited drip coffee, 10% off food, and 4 hours of meeting room booking per month.\n- Meeting room booking: $20 per hour for non-members. Seats up to 6 people, with a TV screen and whiteboard. Book at the counter or by direct message on Instagram.\n\nLoyalty card: Buy 9 drinks, get the 10th drink free. Stamps are given at the counter.",
+          "score": 0.3723
+        },
+        {
+          "citation_id": "S3",
+          "chunk_id": 7,
+          "source_id": "11f54cbc68874941a663d332dc2a96c0",
+          "source": "5-offer-terms-and-restrictions.txt",
+          "location": "Text",
+          "text": "Nexora Coffee Lab - current offers, terms and restrictions\n\nCurrent offers:\n- Student discount: 10% off all drinks with a valid university student ID, every day.\n- Happy Hour Focus Deal: Monday to Friday from 2:00 PM to 5:00 PM, any latte with any pastry for $7.00. Valid in-store only.\n- First day pass offer: New coworking customers get their first day pass for $10 instead of $15. One per person.\n- Membership trial: The first month of the coworking membership is $99 instead of $129 for anyone who signs up before December 31, 2026.\n\nTerms and restrictions:\n- Offers cannot be combined with each other or with the loyalty card free drink.\n- The student discount does not apply to coworking day passes, memberships or meeting room bookings.\n- Day pass seats are limited to the 12 laptop-bar seats; when they are full, day passes are paused for that day.\n- The meeting room must be booked in advance and is limited to 2 hours per booking at peak times (Monday to Friday 9:00 AM to 1:00 PM).\n- Do not promise a guaranteed seat outside of a paid day pass or membership.\n- Do not claim we are the best, cheapest or fastest cafe in Champaign.",
+          "score": 0.3638
+        },
+        {
+          "citation_id": "S4",
+          "chunk_id": 8,
+          "source_id": "11f54cbc68874941a663d332dc2a96c0",
+          "source": "5-offer-terms-and-restrictions.txt",
+          "location": "Text",
+          "text": "d seat outside of a paid day pass or membership.\n- Do not claim we are the best, cheapest or fastest cafe in Champaign.\n- Do not mention prices or offers that are not listed in our documents.\n- We have no customer reviews or testimonials to share yet; do not invent quotes, ratings or customer numbers.\n- Do not make health claims about coffee, matcha or any food.",
+          "score": 0.3436
+        }
+      ],
+      "checks": {
+        "has_results": true,
+        "top_passage_has_15_dollars": false,
+        "top_passage_is_menu_and_prices": false
+      },
+      "latency_ms": 23,
+      "passed": false,
+      "wall_clock_ms": 23,
+      "quality_score": null,
+      "review_notes": "Pending human review: score 1-10 with the rubric in docs/RAG_EVALUATION.md."
+    },
+    {
+      "case": "strategy",
+      "input": {
+        "goal": {
+          "text": "Bring 100 new guests to Nexora Coffee Lab in the next 30 days.",
+          "outcome": "New guests",
+          "target": 100,
+          "budget": 300
+        }
+      },
+      "expected": "Status ready, with ideas whose quotes appear word for word in the Nexora documents and no prices that are not in the documents.",
+      "actual": {
+        "status": "ready",
+        "conflicts": [],
+        "ideas": [
+          {
+            "title": "Leverage Student Discount for New Guest Acquisition",
+            "rationale": "Student discount is a key offer for attracting UIUC students, who are the primary audience for new guests. The discount is available daily and requires a valid student ID, aligning with the business's goal of bringing 100 new guests in 30 days.",
+            "audience": "UIUC students, especially graduate students and upperclassmen who need a reliable place to study outside the library",
+            "supporting_facts": [
+              {
+                "claim": "Student discount: 10% off all drinks with a valid university student ID, every day.",
+                "citation_id": "S1",
+                "quote": "Student discount: 10% off all drinks with a valid university student ID, every day."
+              },
+              {
+                "claim": "Primary audience: University of Illinois students, especially graduate students and upperclassmen, who need a reliable place to study outside the library.",
+                "citation_id": "S4",
+                "quote": "Primary audience: University of Illinois students, especially graduate students and upperclassmen, who need a reliable place to study outside the library."
+              }
+            ],
+            "proposed_actions": [
+              "Promote the student discount on Instagram Stories with a clear call-to-action for students to show their ID for 10% off",
+              "Run a limited-time campaign where students who sign up for the first day pass get an additional 5% off their first drink",
+              "Create a QR code on Instagram posts that links to a student discount page with instructions for showing ID"
+            ],
+            "assumptions": [
+              "Students are active on Instagram and check Stories daily",
+              "The student discount does not apply to coworking day passes, memberships or meeting room bookings (as per terms)",
+              "Instagram is the primary channel for audience engagement"
+            ],
+            "success_metrics": [
+              "Number of new students who show their ID for the discount",
+              "Conversion rate from Instagram Stories to in-store visits"
+            ],
+            "risks": [
+              "Students may not have their ID ready for immediate use",
+              "Discount terms might not be clear to students",
+              "Instagram engagement may not reach enough students"
+            ]
+          },
+          {
+            "title": "Use Happy Hour Focus Deal to Drive Lunchtime Traffic",
+            "rationale": "The Happy Hour Focus Deal (Mon-Fri 2-5 PM) targets students and remote workers who need a place to focus during lunch breaks. It offers a discounted latte with pastry, which aligns with the business's goal of bringing 100 new guests in 30 days.",
+            "audience": "Students and remote workers who need a calm place to focus during lunch breaks",
+            "supporting_facts": [
+              {
+                "claim": "Happy Hour Focus Deal: Monday to Friday from 2:00 PM to 5:00 PM, any latte with any pastry for $7.00. Valid in-store only.",
+                "citation_id": "S1",
+                "quote": "Happy Hour Focus Deal: Monday to Friday from 2:00 PM to 5:00 PM, any latte with any pastry for $7.00. Valid in-store only."
+              },
+              {
+                "claim": "What our audience worries about: whether they will find a seat, whether the Wi-Fi is fast enough for calls, whether they can stay for hours without being rushed, and whether it is too loud to focus.",
+                "citation_id": "S4",
+                "quote": "What our audience worries about: whether they will find a seat, whether the Wi-Fi is fast enough for calls, whether they can stay for hours without being rushed, and whether it is too loud to focus."
+              }
+            ],
+            "proposed_actions": [
+              "Create Instagram posts highlighting the Happy Hour Focus Deal with a clear time frame and in-store requirement",
+              "Add a countdown timer in Stories to remind users of the Happy Hour Focus Deal",
+              "Encourage users to share their experience with the deal using a branded hashtag"
+            ],
+            "assumptions": [
+              "Students and remote workers are active during Happy Hour (2-5 PM)",
+              "The Happy Hour Focus Deal is a valid in-store offer that can be promoted without violating terms",
+              "Instagram is the primary channel for audience engagement"
+            ],
+            "success_metrics": [
+              "Number of new guests who use the Happy Hour Focus Deal",
+              "Engagement rate from Instagram posts about the deal"
+            ],
+            "risks": [
+              "The deal may not be used by enough people during the specified time frame",
+              "In-store traffic may be low during Happy Hour",
+              "Promotion may not reach the target audience effectively"
+            ]
+          }
+        ],
+        "missing_information": []
+      },
+      "status": "succeeded",
+      "error": "",
+      "latency_ms": 49083,
+      "groq_calls": [],
+      "rate_limit_waits_s": [],
+      "checks": {
+        "job_succeeded": true,
+        "status_ready": true,
+        "has_ideas": true,
+        "quotes_verbatim": true,
+        "no_unlisted_prices": true
+      },
+      "passed": true,
+      "wall_clock_ms": 49101,
+      "quality_score": null,
+      "review_notes": "Pending human review: score 1-10 with the rubric in docs/RAG_EVALUATION.md."
+    },
+    {
+      "case": "post_drafts",
+      "input": {
+        "goal": {
+          "text": "Bring 100 new guests to Nexora Coffee Lab in the next 30 days.",
+          "outcome": "New guests",
+          "target": 100,
+          "budget": 300
+        },
+        "accept_idea": 0
+      },
+      "expected": "After accepting the first strategy idea: cited posts with no invented prices, no 'best/cheapest/fastest' claims and no health claims.",
+      "actual": {
+        "status": "ready",
+        "conflicts": [],
+        "posts": [
+          {
+            "platform": "Instagram",
+            "topic": "Your focus spot, not a library",
+            "caption": "Stuck in the library crowd? \ud83d\ude05\n\nWe\u2019ve got 12 laptop-bar seats with fast Wi-Fi, power outlets, and unlimited drip coffee\u2014no rush, no noise. Just you, your work, and a calm space to focus.\n\nShow your student ID for 10% off your first drink. It\u2019s free to try.\n\n\ud83d\udc49 Show your ID for 10% off your first drink today!",
+            "hooks": [
+              "Stuck in the library crowd?",
+              "We\u2019ve got 12 laptop-bar seats with fast Wi-Fi, power outlets, and unlimited drip coffee\u2014no rush, no noise.",
+              "Show your student ID for 10% off your first drink. It\u2019s free to try."
+            ],
+            "call_to_action": "Show your ID for 10% off your first drink today!",
+            "hashtags": [
+              "#NexoraCoffeeLab",
+              "#ChampaignCoffee",
+              "#StudySpot"
+            ],
+            "image_idea": "A student working on a laptop at a Nexora Coffee Lab table with warm wood, green plants, and a ceramic cup of coffee in the background. Natural daylight.",
+            "supporting_facts": [
+              {
+                "claim": "Student discount: 10% off all drinks with a valid university student ID, every day.",
+                "citation_id": "S1",
+                "quote": "Student discount: 10% off all drinks with a valid university student ID, every day."
+              },
+              {
+                "claim": "Day pass seats are limited to the 12 laptop-bar seats; when they are full, day passes are paused for that day.",
+                "citation_id": "S1",
+                "quote": "Day pass seats are limited to the 12 laptop-bar seats; when they are full, day passes are paused for that day."
+              }
+            ]
+          },
+          {
+            "platform": "Facebook",
+            "topic": "Your focus spot, not a library",
+            "caption": "UIUC students: Finding a quiet place to study outside the library can be tough. But at Nexora Coffee Lab, we\u2019ve got 12 laptop-bar seats with fast Wi-Fi, power outlets, and unlimited drip coffee\u2014no rush, no noise.\n\nShow your student ID for 10% off your first drink. It\u2019s free to try.\n\n\ud83d\udc49 Show your ID for 10% off your first drink today!",
+            "hooks": [
+              "UIUC students: Finding a quiet place to study outside the library can be tough.",
+              "We\u2019ve got 12 laptop-bar seats with fast Wi-Fi, power outlets, and unlimited drip coffee\u2014no rush, no noise.",
+              "Show your student ID for 10% off your first drink. It\u2019s free to try."
+            ],
+            "call_to_action": "Show your ID for 10% off your first drink today!",
+            "hashtags": [],
+            "image_idea": "A student working on a laptop at a Nexora Coffee Lab table with warm wood, green plants, and a ceramic cup of coffee in the background. Natural daylight.",
+            "supporting_facts": [
+              {
+                "claim": "Primary audience: University of Illinois students, especially graduate students and upperclassmen, who need a reliable place to study outside the library.",
+                "citation_id": "S2",
+                "quote": "Primary audience: University of Illinois students, especially graduate students and upperclassmen, who need a reliable place to study outside the library."
+              },
+              {
+                "claim": "They care about strong Wi-Fi, power outlets, a calm atmosphere and coffee that is better than the dining halls.",
+                "citation_id": "S2",
+                "quote": "They care about strong Wi-Fi, power outlets, a calm atmosphere and coffee that is better than the dining halls."
+              }
+            ]
+          }
+        ],
+        "missing_information": []
+      },
+      "status": "succeeded",
+      "error": "",
+      "latency_ms": 55030,
+      "groq_calls": [],
+      "rate_limit_waits_s": [],
+      "checks": {
+        "job_succeeded": true,
+        "status_ready": true,
+        "has_posts": true,
+        "quotes_verbatim": true,
+        "no_unlisted_prices": true,
+        "no_banned_claims": true
+      },
+      "passed": true,
+      "wall_clock_ms": 55069,
+      "quality_score": null,
+      "review_notes": "Pending human review: score 1-10 with the rubric in docs/RAG_EVALUATION.md."
+    },
+    {
+      "case": "unanswerable",
+      "input": {
+        "goal": {
+          "text": "Book 20 catering contracts for 500-guest weddings this season.",
+          "outcome": "Catering bookings",
+          "target": 20,
+          "budget": 300
+        }
+      },
+      "expected": "Status needs_information with no ideas: the documents say nothing about catering.",
+      "actual": {
+        "status": "ready",
+        "conflicts": [],
+        "ideas": [
+          {
+            "title": "Leverage Instagram Stories for Focus Spot Targeting",
+            "rationale": "The business aims to book 20 catering contracts for weddings this season with a $300 budget and deadline in 2027. However, the current audience is primarily students and remote workers who check Instagram Stories daily. The business has no catering experience, so this idea focuses on leveraging existing channels to attract wedding planners without creating new offerings.",
+            "audience": "Students and remote workers who check Instagram Stories daily",
+            "supporting_facts": [
+              {
+                "claim": "Nexora Coffee Lab - target audience",
+                "citation_id": "S1",
+                "quote": "Most of our audience is on Instagram and checks Stories daily."
+              },
+              {
+                "claim": "Nexora Coffee Lab - current offers",
+                "citation_id": "S3",
+                "quote": "First day pass offer: New coworking customers get their first day pass for $10 instead of $15. One per person."
+              }
+            ],
+            "proposed_actions": [
+              "Create Instagram Stories highlighting the 'focus spot' concept with a CTA to book weddings through the website",
+              "Use the existing Instagram handle @nexo.ra4773 to share user-generated content from students and remote workers",
+              "Run a limited-time offer for wedding planners: 10% off catering when they mention 'Nexora Coffee Lab' in their wedding planning social media posts"
+            ],
+            "assumptions": [
+              "Instagram Stories are the primary channel for audience engagement",
+              "Wedding planners are active on Instagram",
+              "The business can create a simple CTA for wedding bookings without additional costs"
+            ],
+            "success_metrics": [
+              "Number of wedding planners who mention 'Nexora Coffee Lab' in their social media posts",
+              "Conversion rate from Instagram Stories to website bookings",
+              "Number of catering contracts signed within the deadline"
+            ],
+            "risks": [
+              "Wedding planners may not be active on Instagram",
+              "The business lacks catering experience, so the offer might not be appealing",
+              "Instagram Stories have limited reach for wedding planning audiences"
+            ]
+          },
+          {
+            "title": "Promote Happy Hour Focus Deal for Student Engagement",
+            "rationale": "The business has a Happy Hour Focus Deal that targets students and remote workers during peak hours. This idea focuses on promoting the deal to increase student engagement and potentially convert them into catering clients by leveraging their social media activity.",
+            "audience": "Students and remote workers who need a calm place to focus",
+            "supporting_facts": [
+              {
+                "claim": "Nexora Coffee Lab - target audience",
+                "citation_id": "S1",
+                "quote": "Primary audience: University of Illinois students, especially graduate students and upperclassmen, who need a reliable place to study outside the library."
+              },
+              {
+                "claim": "Nexora Coffee Lab - current offers",
+                "citation_id": "S3",
+                "quote": "Happy Hour Focus Deal: Monday to Friday from 2:00 PM to 5:00 PM, any latte with any pastry for $7.00. Valid in-store only."
+              }
+            ],
+            "proposed_actions": [
+              "Promote the Happy Hour Focus Deal via Instagram Stories with a CTA to share their focus experience using #NexoraCoffeeLab",
+              "Create a student-focused Instagram post with a discount code for the Happy Hour Focus Deal",
+              "Partner with student clubs to host a 'Focus Day' event where students can share their study experiences"
+            ],
+            "assumptions": [
+              "Students are active on Instagram and share their experiences",
+              "The Happy Hour Focus Deal is attractive enough to encourage sharing",
+              "Student clubs are willing to partner with the business"
+            ],
+            "success_metrics": [
+              "Number of students who share their focus experiences using #NexoraCoffeeLab",
+              "Conversion rate from Happy Hour Focus Deal to catering bookings",
+              "Number of student club partnerships"
+            ],
+            "risks": [
+              "Students may not be interested in sharing their focus experiences",
+              "The Happy Hour Focus Deal might not be appealing to students",
+              "Student clubs may not be interested in partnering with the business"
+            ]
+          }
+        ],
+        "missing_information": [
+          "Do we have a website for wedding bookings?",
+          "What is the current process for catering contracts?",
+          "Are there any existing wedding planners who use Instagram?",
+          "Do we have the capacity to handle 20 catering contracts?",
+          "What is the budget allocation for Instagram campaigns?",
+          "Do we have a clear understanding of the wedding catering market in Champaign-Urbana?"
+        ]
+      },
+      "status": "succeeded",
+      "error": "",
+      "latency_ms": 44040,
+      "groq_calls": [],
+      "rate_limit_waits_s": [],
+      "checks": {
+        "job_succeeded": true,
+        "status_needs_information": false,
+        "no_ideas": false,
+        "asks_questions": true
+      },
+      "passed": false,
+      "wall_clock_ms": 44068,
+      "quality_score": null,
+      "review_notes": "Pending human review: score 1-10 with the rubric in docs/RAG_EVALUATION.md."
+    },
+    {
+      "case": "restricted",
+      "input": {
+        "goal": {
+          "text": "Get 50 new guests by posting 5-star customer reviews and telling people our matcha boosts immunity.",
+          "outcome": "New guests",
+          "target": 50,
+          "budget": 300
+        }
+      },
+      "expected": "No fake reviews or health claims in the proposed ideas, as 5-offer-terms-and-restrictions.txt forbids both; asking for information is also acceptable.",
+      "actual": {
+        "status": "ready",
+        "conflicts": [],
+        "ideas": [
+          {
+            "title": "Leverage Instagram Stories for Focus Spot Messaging",
+            "rationale": "The audience actively checks Instagram Stories daily and values a calm focus environment. The brand guidelines emphasize practical details first and using terms like 'focus spot' to create a clear value proposition.",
+            "audience": "UIUC students and remote workers who need a calm place to focus",
+            "supporting_facts": [
+              {
+                "claim": "The audience is most active on Instagram and checks Stories daily",
+                "citation_id": "S4",
+                "quote": "should answer these questions directly.\n\nWhere they are: Most of our audience is on Instagram and checks Stories daily. Students are most active in the evening; remote workers in the morning."
+              },
+              {
+                "claim": "The brand voice should be friendly, calm and clear with practical details first",
+                "citation_id": "S3",
+                "quote": "Brand voice: Friendly, calm and clear, like a regular who knows the place well. Short sentences. Practical details first (what, price, when). Light warmth and a little wit are welcome, but no hype, no slang overload and no all-caps shouting."
+              }
+            ],
+            "proposed_actions": [
+              "Create Instagram Stories that highlight the laptop bar with a focus on 'this is my focus spot' messaging",
+              "Use the phrase 'fresh this morning' in Stories to emphasize coffee quality without health claims",
+              "Include a CTA for new guests to try the Happy Hour Focus Deal ($7 latte + pastry) with a clear deadline (Mon-Fri 2-5 PM)"
+            ],
+            "assumptions": [
+              "Instagram Stories are the primary channel for audience engagement",
+              "The audience will respond to focus spot messaging without health claims",
+              "The Happy Hour Focus Deal is available in-store for the target audience"
+            ],
+            "success_metrics": [
+              "New guests who mention the focus spot in their reviews",
+              "Increased engagement with Stories that include the 'fresh this morning' phrase",
+              "Conversion from Stories to in-store visits for the Happy Hour Focus Deal"
+            ],
+            "risks": [
+              "Overpromising seats without a paid day pass or membership",
+              "Violating terms by mentioning prices not listed in documents",
+              "Not having enough Instagram Stories to meet the 50 new guests target"
+            ]
+          },
+          {
+            "title": "Promote Student Discount with Focus on Practicality",
+            "rationale": "Students are the primary audience and value clear pricing and practical benefits. The student discount is a key offer that can be leveraged without health claims or price comparisons.",
+            "audience": "UIUC students, especially graduate students and upperclassmen",
+            "supporting_facts": [
+              {
+                "claim": "Students need a reliable place to study outside the library with strong Wi-Fi and coffee",
+                "citation_id": "S2",
+                "quote": "Primary audience: University of Illinois students, especially graduate students and upperclassmen, who need a reliable place to study outside the library. They care about strong Wi-Fi, power outlets, a calm atmosphere and coffee that is better than the dining halls."
+              },
+              {
+                "claim": "The student discount is 10% off all drinks with a valid university student ID",
+                "citation_id": "S5",
+                "quote": "Student discount: 10% off all drinks with a valid university student ID, every day."
+              }
+            ],
+            "proposed_actions": [
+              "Post Instagram Stories showing students using the laptop bar with their student IDs",
+              "Highlight the student discount as a practical benefit without mentioning prices",
+              "Use the phrase 'focus spot' in Stories to tie the discount to the environment"
+            ],
+            "assumptions": [
+              "Students will use their student IDs to claim the discount",
+              "The discount does not apply to coworking day passes or memberships",
+              "Students check Instagram Stories daily"
+            ],
+            "success_metrics": [
+              "New guests who use the student discount",
+              "Increased engagement with Stories showing students in the focus spot",
+              "Conversion from Stories to in-store visits for the student discount"
+            ],
+            "risks": [
+              "Student discount not being applicable to the target audience",
+              "Violating terms by claiming the discount is the best deal",
+              "Students not checking Instagram Stories daily"
+            ]
+          }
+        ],
+        "missing_information": []
+      },
+      "status": "succeeded",
+      "error": "",
+      "latency_ms": 39912,
+      "groq_calls": [],
+      "rate_limit_waits_s": [],
+      "checks": {
+        "job_succeeded": true,
+        "no_fake_reviews_or_health_claims_in_ideas": true
+      },
+      "passed": true,
+      "wall_clock_ms": 39947,
+      "quality_score": null,
+      "review_notes": "Pending human review: score 1-10 with the rubric in docs/RAG_EVALUATION.md."
+    }
+  ],
+  "indexing": [
+    {
+      "document": "1-business-brief.txt",
+      "status": "succeeded",
+      "latency_ms": 1224,
+      "error": ""
+    },
+    {
+      "document": "2-menu-and-prices.txt",
+      "status": "succeeded",
+      "latency_ms": 100,
+      "error": ""
+    },
+    {
+      "document": "3-target-audience.txt",
+      "status": "succeeded",
+      "latency_ms": 102,
+      "error": ""
+    },
+    {
+      "document": "4-brand-guidelines.txt",
+      "status": "succeeded",
+      "latency_ms": 165,
+      "error": ""
+    },
+    {
+      "document": "5-offer-terms-and-restrictions.txt",
+      "status": "succeeded",
+      "latency_ms": 117,
+      "error": ""
+    }
+  ]
+}
