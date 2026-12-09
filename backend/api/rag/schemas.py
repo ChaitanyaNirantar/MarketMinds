@@ -21,6 +21,15 @@ def quoted_in(quote, passage):
     return bool(parts) and all(p in _plain(passage) for p in parts)
 
 
+def numbers(text):
+    """Numbers by value, so "$7" matches "$7.00" and "1000" matches "1,000"."""
+    found = set()
+    for n in re.findall(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?", text):
+        n = n.replace(",", "")
+        found.add(n.rstrip("0").rstrip(".") if "." in n else n)
+    return found
+
+
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -79,7 +88,6 @@ def validate_answer(raw, evidence, context=None, recommendation=False):
         if not answer.missing_information:
             answer.missing_information = ["Please resolve this conflict before generating: " + item for item in answer.conflicts]
     sources = {item["citation_id"]: item["text"] for item in evidence}
-    numbers = lambda text: set(re.findall(r"\d+(?:\.\d+)?", text))
     public_numbers = numbers(" ".join(sources.values()))
     if context:
         public_numbers |= numbers(str(context.get("business", {})) + str(context.get("products", [])))
@@ -169,7 +177,6 @@ def validate_posts(raw, evidence, context):
         if not answer.missing_information:
             answer.missing_information = ["Please resolve this conflict before drafting posts: " + c for c in answer.conflicts]
     sources = {item["citation_id"]: item["text"] for item in evidence}
-    numbers = lambda text: set(re.findall(r"\d+(?:[.,]\d+)?", text))
     links = lambda text: set(re.findall(r"(?:https?://|www\.)\S+|\b[a-z0-9-]+\.(?:com|org|net|io|co|us)(?:/\S*)?", text, re.I))
     allowed_text = " ".join(sources.values()) + str(context.get("business", {})) + str(context.get("products", []))
     allowed_numbers, allowed_links = numbers(allowed_text), {l.lower().rstrip(".,)") for l in links(allowed_text)}

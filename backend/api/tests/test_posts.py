@@ -154,6 +154,16 @@ class PostDraftTests(TestCase):
                     validate_posts(posts_answer(evidence, **override), evidence, context)
         validate_posts(posts_answer(evidence), evidence, context)  # the clean draft passes
 
+    def test_numbers_match_by_value_not_spelling(self):
+        # "$7" in a claim or caption is the same price as "$7.00" in the document; "$8" is not.
+        deal = "Happy Hour Focus Deal: any latte with any pastry for $7.00. Groups of 1,000 welcome."
+        evidence = [{"citation_id": "S1", "text": BRIEF + " " + deal, "source": "brief.txt"}]
+        context = {"goal": {"channels": ["Instagram"]}, "business": {}, "products": []}
+        fact = {"claim": "A latte and pastry cost $7.", "citation_id": "S1", "quote": deal}
+        validate_posts(posts_answer(evidence, supporting_facts=[fact], caption=CAPTION + " Latte and pastry for $7, groups of 1000."), evidence, context)
+        with self.assertRaises(ValueError):
+            validate_posts(posts_answer(evidence, supporting_facts=[dict(fact, claim="A latte and pastry cost $8.")]), evidence, context)
+
     def test_owner_edits_are_revalidated(self):
         _, job = self.drafted()
         url = f"/api/ai/generations/{job.pk}/accept-posts"

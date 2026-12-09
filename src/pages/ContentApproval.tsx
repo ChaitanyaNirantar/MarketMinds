@@ -165,7 +165,7 @@ export default function ContentApproval() {
                 <span className="font-medium text-slate-800">Call to action:</span> {active.cta}
               </div>
               {active.hashtags?.length ? <p className="mt-2 text-sm text-brand-700">{active.hashtags.join(' ')}</p> : null}
-              <ImagePanel key={active.id} item={active} name={business.name || 'Your business'} photo={wordsFor(business.industry).photo} />
+              <ImagePanel key={active.id} item={active} name={business.name || 'Your business'} photo={wordsFor(business.industry).photo} promptStyle={business.imagePromptStyle} />
 
               <div className={clsx('mt-4 rounded-lg border p-3', unsupported ? 'border-dashed border-rose-300 bg-rose-50/60' : 'border-emerald-200 bg-emerald-50/50')}>
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -337,7 +337,7 @@ function ImageKeyForm({ onSaved }: { onSaved?: () => void }) {
   );
 }
 
-function ImagePanel({ item, name, photo }: { item: ContentItem; name: string; photo: string }) {
+function ImagePanel({ item, name, photo, promptStyle }: { item: ContentItem; name: string; photo: string; promptStyle?: string }) {
   const { refresh, imageKeySet, removeImageKey } = useApp();
   const [changingKey, setChangingKey] = useState(false);
   const [idea, setIdea] = useState(item.imageIdea ?? '');
@@ -360,8 +360,15 @@ function ImagePanel({ item, name, photo }: { item: ContentItem; name: string; ph
   return (
     <div className="mt-4 rounded-lg border border-slate-200 p-3">
       <label className="label" htmlFor={`idea-${item.id}`}>Post image</label>
-      <textarea id={`idea-${item.id}`} className="input text-sm" rows={2} maxLength={300} value={idea} placeholder={`Describe one simple scene, e.g. ${photo}`}
+      <textarea id={`idea-${item.id}`} className="input text-sm" rows={3} maxLength={300} value={idea} placeholder={`Describe one simple scene, e.g. ${photo}`}
         onChange={(e) => setIdea(e.target.value)} />
+      {promptStyle && idea.trim() && (
+        <details className="mt-1 text-xs text-slate-600">
+          <summary className="cursor-pointer font-medium text-brand-700">Full prompt sent to the image AI</summary>
+          {/* Mirrors post_images.prompt_for: the scene, then the server's style text. */}
+          <p className="mt-1 rounded-md bg-slate-50 p-2 leading-relaxed">{idea.trim().replace(/\.+$/, '')}, {promptStyle}</p>
+        </details>
+      )}
       <div className="mt-2 flex flex-wrap gap-2">
         <Button variant="primary" disabled={!!busy || !idea.trim() || !imageKeySet} title={imageKeySet ? undefined : 'Connect your Cloudflare account below first'}
           onClick={() => void run('generate', () => api(`/content/${item.id}/image/generate`, { body: { idea } }))}>

@@ -21,6 +21,7 @@ export interface BusinessProfile {
   description: string;
   audience: { who: string; radius: string; pains: string };
   brandVoices: string[];
+  imagePromptStyle?: string; // read-only: the camera/light/mood text added after every image idea
 }
 
 export const defaultGoal: GoalDraft = {
