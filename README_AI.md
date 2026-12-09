@@ -1,10 +1,49 @@
 # Document-grounded marketing assistant
 
-MarketMinds uses a local retrieval-augmented generation (RAG) pipeline to propose strategies and performance recommendations. React displays results; Django owns authorization, retrieval, validation, jobs, and acceptance. Uploads do not train or fine-tune a model.
+MarketMinds uses retrieval-augmented generation (RAG) to propose strategies, draft posts and recommend next steps from each business's own documents. React displays results; Django owns authorization, retrieval, validation, jobs and acceptance. Uploads do not train or fine-tune a model.
+
+## At a glance
+
+### Models and services
+
+| Job | Model / service | Why this choice |
+| --- | --- | --- |
+| Text generation (strategy, posts, recommendations): **deployed setting** | Groq `openai/gpt-oss-120b` (`AI_CHAT_PROVIDER=groq`) | Large open-weight model with strict JSON-schema output. On our evaluation it answered in 1–4 s and correctly refused unanswerable and restricted requests. The free tier needs no card. Trade-off: passages and business context are sent to Groq |
+| Text generation: local option | Ollama `qwen3:4b` (`AI_CHAT_PROVIDER=ollama`) | Fully private (nothing leaves the machine) and no per-request cost, but 40–55 s per answer on a laptop, and it invented a catering offer in our evaluation |
+| Document search (embeddings) | Ollama `embeddinggemma` (about 622 MB) | Small, runs on a laptop CPU, documents stay local during indexing. Hosting it in production is covered in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Post images (optional) | Cloudflare Workers AI FLUX.2 klein 9B, with each owner's own Cloudflare key | Free tier, realistic photos; the owner's key keeps cost with the owner |
+
+Measured comparison of the two text models on the same five cases: [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md#nexora-evaluation-final).
+
+### Pipeline
+
+```
+Upload (PDF/TXT) → extract.py in a child process → chunks of ≤1,200 characters (≈120 overlap)
+  → embeddinggemma → KnowledgeChunk rows (per business)
+Goal / accepted strategy / results → retrieve(): filter to this business, cosine similarity, top passages (≤6)
+  → chat model with a strict JSON schema → validate_answer / validate_posts
+  → saved for review → owner accepts, edits or rejects
+```
+
+### Output handling and safety
+
+- **Documents are data, not instructions.** The prompt marks business context and passages as untrusted, and the model has no tools.
+- **Verbatim citations.** Every fact must quote a supplied passage word for word (look-alike punctuation and excerpts joined with "..." are allowed); otherwise the answer is rejected, with one automatic correction attempt.
+- **No invented numbers.** Numbers in factual claims must appear in the quote; public post copy cannot contain prices, dates, links or numbers that are not in the documents or profile; guarantees, medical and weight-loss promises, and unverifiable superlatives are rejected.
+- **Conflicts stop generation.** If the goal contradicts the documents (for example, asking for fake reviews), the answer becomes "information needed" with the conflict named.
+- **The owner decides.** Nothing is accepted, queued or scheduled without an explicit owner action; publishing to social platforms is simulated in `main`.
+- **Per-business isolation.** Retrieval and every query filter by the signed-in business before ranking.
+
+### Known limitations
+
+- The checks verify quotes and numbers, not meaning: a post can still change an offer's terms (evaluation failure F3), and percentages in proposed actions are not checked (F1).
+- Groq's free tier allows 8,000 tokens per minute. Back-to-back requests wait or fail with a clear rate-limit message, and post drafting can fail validation and need a retry (F2).
+- Retrieval is a full scan in Python over at most 4,000 chunks per business, with no reranker; a long price list can rank below a shorter, related passage (F4).
+- No OCR, DOCX or website ingestion; one AI worker.
 
 ## Start locally
 
-Requirements: Python 3.10+, Node 18.18+, local Ollama (EmbeddingGemma requires Ollama 0.11.10+), and enough memory for the selected models. This implementation is a local single-worker prototype, not a public-production deployment.
+Requirements: Python 3.10+, Node 18.18+, local Ollama (EmbeddingGemma requires Ollama 0.11.10+), and enough memory for the selected models. The steps below run everything locally with `qwen3:4b`; to use Groq as deployed, follow "Using Groq" below (then `qwen3:4b` is not needed). The app runs a single AI worker.
 
 ```sh
 ollama pull embeddinggemma
@@ -75,7 +114,7 @@ Full-scan SQLite retrieval is intended for a bounded local corpus. Larger deploy
 
 ## Generation and acceptance
 
-`Goal + business profile + retrieved evidence (+ saved results for recommendations) → local Ollama chat → Pydantic schema/citation checks → saved review → explicit user acceptance`.
+`Goal + business profile + retrieved evidence (+ saved results for recommendations) → chat model (Groq or local Ollama) → Pydantic schema/citation checks → saved review → explicit user acceptance`.
 
 The model returns ideas, supporting facts and exact quotes, proposed actions, assumptions, risks, success metrics, missing information, and conflicts. Documents are explicitly untrusted data and the model has no tools. Retrieved prompt-injection text can still influence a model; the tests are evidence for selected cases, not a universal defense.
 
@@ -83,7 +122,7 @@ Django validates schema/lengths, citation membership, exact quote substrings (no
 
 ## AI post drafting
 
-After a strategy is accepted, **Draft posts** (campaign tab, or the button on the campaign plan) queues a `content` job: `accepted strategy + goal channels + business profile + retrieved evidence → qwen3:4b → validators → review → owner adds selected drafts to the content queue`. Prompt version `rag-content-v1`.
+After a strategy is accepted, **Draft posts** (campaign tab, or the button on the campaign plan) queues a `content` job: `accepted strategy + goal channels + business profile + retrieved evidence → chat model (Groq or local Ollama) → validators → review → owner adds selected drafts to the content queue`. Prompt version `rag-content-v1`.
 
 The model returns one post per goal channel (at most six): platform, topic, caption, call to action, hashtags, an image idea, and 1–3 supporting facts with exact quotes. Before any draft is shown, and again after owner edits, Django rejects a draft when:
 

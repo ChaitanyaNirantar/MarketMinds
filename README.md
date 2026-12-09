@@ -1,30 +1,61 @@
 # MarketMinds
 
-**AI Marketing Manager for small businesses.** Turn a plain-language marketing goal into a strategy, a campaign, and approved posts, then measure it by leads and members instead of likes and use what you learn to plan the next campaign.
+**An AI marketing manager for small businesses.** The owner states a goal in plain language. MarketMinds turns it into a strategy, a campaign and ready-to-approve posts, all grounded in the business's own documents, then measures the campaign by leads and members instead of likes, and uses what it learns to plan the next one.
 
 ```
 Goal → Strategy → Campaign → Content → Approval → Publish or export → Results → Learn → Next goal
 ```
 
-The example business is **Iron Peak Fitness**, a strength-training studio in Champaign, IL.
+> **Live site:** _Aagam to add the Render URL here._ The free Render tier sleeps when idle, so the first load can take about a minute.
+> **Demo login:** log in to the live site with the seeded demo account, or ask the team for the Nexora test account. Passwords are never stored in this repository.
+
+## The problem
+
+Small-business owners such as café, gym and studio owners do their own marketing between serving customers. They have no marketing team and little time, so planning, posting and reading results happen separately or not at all. Generic AI tools make it faster to write, but they invent prices, offers and results the business does not have.
+
+## Target users
+
+Owners and managers of small local businesses who run their own social media and promotions: cafés, fitness studios, barbershops, coworking spaces. Our test business is **Nexora Coffee Lab**, a café and coworking space in Champaign, IL.
+
+## Value proposition and differentiation
+
+MarketMinds plans **from the owner's own documents** and every AI suggestion shows the passage it came from, so the owner can check it before anything goes out.
+
+| Alternative | What it does well | Where MarketMinds differs |
+| --- | --- | --- |
+| Canva | Designs posts and images | Canva does not decide *what* to say or *why*; MarketMinds plans the campaign from the goal and the documents, then drafts the posts |
+| Buffer / Hootsuite | Schedules posts across channels | They publish what you give them; MarketMinds writes and checks the content first and learns from results |
+| ChatGPT | Writes anything quickly | It has no access to the business's real prices and rules and can invent them; MarketMinds cites every fact from uploaded documents and rejects invented numbers |
+
+It is also judged by business outcomes (leads, members, bookings), not likes.
+
+## Main features
+
+1. **Knowledge base:** upload PDF or TXT documents (brief, menu and prices, audience, brand guidelines, offer terms). They are split into passages and indexed for search.
+2. **AI strategy:** a goal ("100 new guests in 30 days") becomes 2 strategy ideas, each with quoted evidence, assumptions, success metrics and risks. Accepting one creates a campaign.
+3. **AI post drafting:** the accepted strategy becomes one cited post per channel (Instagram, Facebook, LinkedIn). The owner edits, approves and schedules them.
+4. **Results and analytics:** enter or import results per channel; see the funnel from impressions to members and compare channels.
+5. **AI recommendation:** the next step, based on the recorded results and the documents.
+6. **Server-rendered reports:** a Django landing page, campaign reports and a results form at `/reports/` (session login).
+7. **Data export:** download posts and results as CSV.
+8. **Account settings:** change email or password, log out everywhere, delete the account and its files.
 
 ## Stack
 
 | Concern | Choice |
 | --- | --- |
 | UI | React 18 + TypeScript + Vite 5 + Tailwind CSS 3 |
-| API | Django 5.1 + Django REST Framework 3.15 |
+| Server pages | Django templates (`backend/web/`) |
+| API | Django 5.1 + Django REST Framework 3.15, token authentication |
 | Database | SQLite (`backend/db.sqlite3`, created on first run) |
-| Auth | DRF token auth |
+| AI | Groq `openai/gpt-oss-120b` for text, `embeddinggemma` for search, Cloudflare Workers AI FLUX.2 for optional post images. See [README_AI.md](README_AI.md) |
 
-The React app talks to Django at `/api`. In development Vite proxies that to `http://127.0.0.1:8000`.
+## Quick start (macOS)
 
-## Quick start for teammates (macOS)
+Everything runs on your own machine with your own keys; nothing secret is in the repository.
 
-Everything runs on your own machine with your own keys; nothing secret is in the repo.
-
-1. Install **Python 3.10+**, **Node.js 18.18+** and **[Ollama](https://ollama.com)**, and get a free Groq key at https://console.groq.com/keys.
-2. One-time setup in the repo folder:
+1. Install **Python 3.10+**, **Node.js 18.18+** and **[Ollama](https://ollama.com)** (used for document search), then run `ollama pull embeddinggemma`. Get a free Groq key at https://console.groq.com/keys.
+2. One-time setup in the repository folder:
 
    ```bash
    python3 -m venv backend/.venv
@@ -33,129 +64,108 @@ Everything runs on your own machine with your own keys; nothing secret is in the
    cp .env.example marketminds.env
    ```
 
-3. In `marketminds.env` set `AI_CHAT_PROVIDER=groq` and paste your key after `GROQ_API_KEY=`. `marketminds.env` is Git-ignored; never commit it.
+3. In `marketminds.env`, set `AI_CHAT_PROVIDER=groq` and paste your key after `GROQ_API_KEY=`. `marketminds.env` is Git-ignored; never commit it.
 4. Start everything (Ollama, API, AI worker, website) with one command, or double-click the file in Finder:
 
    ```bash
    ./start-marketminds.command
    ```
 
-   Open http://localhost:5173 and sign up. Your data lives in your own `backend/db.sqlite3`. Close that terminal window to stop. Logs are in `logs/`.
+   Open http://localhost:5173 and sign up. Close that terminal window to stop. Logs are in `logs/`.
 
-5. Optional: load the team's test business, **Nexora Coffee Lab** (a café and coworking space; its documents are in `docs/examples/nexora/`). Put `NEXORA_LOGIN_PASSWORD=<any 8+ characters>` in `marketminds.env` (or use the file the team shares), then, with the app running so its worker indexes the documents:
+5. Optional: load the team's test business, **Nexora Coffee Lab** (documents in `docs/examples/nexora/`). Put `NEXORA_LOGIN_PASSWORD=<any 8+ characters>` in `marketminds.env`, then, with the app running so its worker indexes the documents:
 
    ```bash
    set -a; source marketminds.env; set +a
    backend/.venv/bin/python backend/manage.py seed_nexora
    ```
 
-   Log in as `nexora@nexoracoffee.test`. To post as the team's Instagram test account, set up Instagram connect (below) and press Connect on the Schedule page with the account's login from the team.
+   Log in as `nexora@nexoracoffee.test` with that password.
 
-Optional extras (the app works without them and tells you what's missing):
+## Environment variables
 
-| Extra | What you need |
+Set these in `marketminds.env` (copied from `.env.example`). The file is not loaded automatically: `start-marketminds.command` loads it, and for manual commands run `set -a; source marketminds.env; set +a` first.
+
+| Variable | Meaning |
 | --- | --- |
-| AI post photos | Your own Cloudflare account ID and Workers AI API token, entered in the app on the Content page (Post image). |
-| Instagram connect | A Meta app (ask the owner to add you as a tester on the team's app, or create your own), its App ID, App secret and Unified login Configuration ID in `marketminds.env`, and a public HTTPS address: run `cloudflared tunnel --url http://localhost:5173`, put the address it prints in `PUBLIC_APP_URL`, register `<that address>/api/instagram/callback` as a redirect URL in the Meta app (Instagram > API setup with Unified login, and Facebook Login for Business > Settings > Valid OAuth Redirect URIs), then restart. A new tunnel gets a new address, so repeat this each time. |
+| `AI_CHAT_PROVIDER` | `groq` (hosted, fast; the deployed setting) or `ollama` (local, private, slower) |
+| `GROQ_API_KEY` | Your own Groq key; required when the provider is `groq` |
+| `GROQ_CHAT_MODEL` | Groq model, default `openai/gpt-oss-120b` |
+| `OLLAMA_BASE_URL` | Local Ollama address, default `http://127.0.0.1:11434` |
+| `OLLAMA_EMBED_MODEL` | Embedding model for document search, default `embeddinggemma` |
+| `OLLAMA_CHAT_MODEL` | Local text model when the provider is `ollama`, default `qwen3:4b` |
+| `AI_TIMEOUT_SECONDS` | Time allowed for one AI generation, default 120 |
+| `MARKETMINDS_DATABASE`, `MARKETMINDS_MEDIA_ROOT` | Optional paths for the database and private uploads |
+| `NEXORA_LOGIN_PASSWORD` | Password for the Nexora test account created by `seed_nexora` |
+| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_CONFIG_ID`, `PUBLIC_APP_URL` | Optional Instagram connect (Meta app details and the public address) |
+| `CLOUDFLARE_IMAGE_MODEL` | Model for optional AI post images; each owner enters their own Cloudflare key in the app |
 
-## Run locally (two terminals)
-
-Requirements: **Python 3.10+** and **Node.js 18.18+**.
-
-**Terminal 1 — Django API**
-
-```bash
-chmod +x scripts/start-backend.sh scripts/start-frontend.sh
-./scripts/start-backend.sh
-```
-
-That migrates SQLite and serves **http://127.0.0.1:8000**.
-
-Or by hand:
+## Database setup
 
 ```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py seed_demo         # reset demo data any time
-python manage.py runserver 8000
+backend/.venv/bin/python backend/manage.py migrate        # create or update the SQLite database
+backend/.venv/bin/python backend/manage.py seed_demo      # optional: reset the Iron Peak Fitness demo account
+backend/.venv/bin/python backend/manage.py seed_nexora    # optional: create the Nexora test business
+backend/.venv/bin/python backend/manage.py createsuperuser  # optional: for Django admin
 ```
 
-**Terminal 2 — React app**
+`seed_demo` creates `you@business.com` / `password123` (a local demo account with sample data) and **resets** that account each time it runs.
+
+## Run manually (three terminals)
+
+Load the environment in each terminal first: `set -a; source marketminds.env; set +a`.
 
 ```bash
-./scripts/start-frontend.sh
+backend/.venv/bin/python backend/manage.py runserver 127.0.0.1:8000   # 1: API and Django pages
+backend/.venv/bin/python backend/manage.py run_ai_worker              # 2: AI worker (indexing and generation)
+npm run dev                                                           # 3: React app on http://localhost:5173
 ```
 
-Or: `npm install && npm run dev`
+Without the worker, uploads and AI requests stay "queued".
 
-Open **http://localhost:5173** and sign up for an empty workspace. To create the optional demo account, run `python backend/manage.py seed_demo` with the backend environment active (this resets its workspace). Demo credentials:
-
-| | |
+| Page | Address (local) |
 | --- | --- |
-| Email | `you@business.com` |
-| Password | `password123` |
+| React app | http://localhost:5173 |
+| Landing page, reports, results form | http://127.0.0.1:8000/ and http://127.0.0.1:8000/reports/ |
+| Django admin | http://127.0.0.1:8000/admin/ |
+| Health check | http://127.0.0.1:8000/api/health |
+| CSV exports (logged in) | `/api/export/posts.csv`, `/api/export/results.csv` |
 
-There is also a **Use demo account** link on the login screen. Sign up creates a real (empty) account in SQLite.
+## How to use the AI
 
-Check the API is up: http://127.0.0.1:8000/api/health
+1. **Knowledge Base:** upload documents with a category (start with a Business brief). Wait for "Indexed".
+2. **Goals:** describe the goal; click **Generate strategy**.
+3. **Strategy page:** read each idea's quoted evidence, assumptions and risks; edit if needed and **accept** one. This creates the campaign.
+4. **Campaign → Content:** click **Draft posts**, review the cited drafts and add the ones you want to the queue; approve and schedule them.
+5. **Results → Recommendation:** after entering results, generate a recommendation based on the recorded numbers.
 
-Django admin: http://127.0.0.1:8000/admin/ (create a superuser with `python manage.py createsuperuser` if you want it).
+Every AI answer is checked before you see it: quotes must be copied word for word from your documents, and invented numbers, links and claims such as "guaranteed" are rejected. See [README_AI.md](README_AI.md) for the pipeline and [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md) for measured results.
 
-## What the backend stores
+## Tests and evaluation
 
-Approving a post, connecting Facebook, retrying a failed publish, saving results, editing the business profile, and accepting a recommendation all persist in SQLite. Restarting the servers keeps your changes until you run `python manage.py seed_demo` again, which resets the demo account.
+```bash
+backend/.venv/bin/python backend/manage.py test api                      # automated tests (AI calls are mocked)
+backend/.venv/bin/python backend/manage.py run_eval --output docs/evaluation/new-run.json   # real AI evaluation
+npm run build                                                            # type-check and production build
+```
 
-PDF/TXT indexing, semantic retrieval, strategy ideas, AI post drafts, and performance recommendations use local Ollama with cited evidence. See [README_AI.md](README_AI.md) for model installation, the required background worker, evaluation, and limitations. Instagram connect is a real Meta login; publishing and the other social connections are still simulated.
-
-## Local AI workflow
-
-Follow [README_AI.md](README_AI.md) to install `embeddinggemma` and `qwen3:4b`, start `run_ai_worker` in a separate terminal, and upload a PDF/TXT business brief. The included fictional `docs/examples/harbor-yoga.txt` is a starting example. Review citations and assumptions, then explicitly accept a strategy to create a campaign.
-
-## Screens
-
-| # | Screen | Route |
-| --- | --- | --- |
-| 1 | Log in / Sign up | `/login` |
-| 2 | Business Profile onboarding | `/business/new` |
-| 3 | Knowledge Base | `/knowledge` |
-| 4 | Goal Entry | `/goals/new` |
-| 5 | Strategy Review | `/goals/12/strategy` |
-| 6 | Campaign Plan | `/campaigns/7` |
-| 7 | Content Approval Queue | `/campaigns/7/content` |
-| 8 | Schedule and Publishing | `/schedule` |
-| 9 | Enter or Import Results | `/campaigns/7/results` |
-| 10 | Dashboard | `/dashboard` |
-| 11 | Campaign Analytics | `/campaigns/7/analytics` |
-| 12 | AI Recommendation | `/campaigns/7/recommendation` |
+`run_eval` uses real models in a temporary database and never overwrites a report. Results and failure analysis: [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md). Deployment, costs and scaling: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Project structure
 
 ```
-backend/                 Django project
-  requirements.txt     pinned Python deps
+backend/
   config/              Django settings and URLs
-  api/                 models, views, seed data
-src/                   React app
-  api.ts               fetch wrapper (Token auth)
-  store/AppStore.tsx   loads /api/workspace
-scripts/
-  start-backend.sh
-  start-frontend.sh
+  api/                 models, REST API, AI pipeline (rag/), exports, management commands, tests
+  web/                 server-rendered landing page, reports and results form
+src/                   React app (pages, components, store)
+docs/                  evaluation, deployment, team plan, example business documents
+scripts/               start scripts, evaluation and browser test scripts
 ```
 
-## Other commands
+## Limitations
 
-```bash
-npm run build       # type-check and production build
-npm run preview     # serve dist/ (still needs Django on :8000)
-npm run typecheck
-python backend/manage.py seed_demo
-```
-
-## Not in this prototype yet
-
-- OCR, DOCX/website ingestion, or live social-platform OAuth and publishing
-- Production auth hardening (this is a local demo: `DEBUG=True`, SQLite, a committed dev secret)
+- Publishing to social platforms is simulated in `main`; Instagram connect (login) is real.
+- No OCR, DOCX or website ingestion.
+- The local setup uses SQLite and a single AI worker; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for what changes in production.
+- Groq's free tier allows 8,000 tokens per minute, so back-to-back AI requests can wait for the rate limit.
