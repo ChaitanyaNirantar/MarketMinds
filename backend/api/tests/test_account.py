@@ -17,6 +17,11 @@ MEDIA = tempfile.mkdtemp()
 
 @override_settings(MEDIA_ROOT=MEDIA)
 class AccountTests(TestCase):
+    def setUp(self):
+        # Each test represents an independent visitor, not one shared hour of requests.
+        from django.core.cache import cache
+        cache.clear()
+
     @classmethod
     def tearDownClass(cls):
         super().tearDownClass()

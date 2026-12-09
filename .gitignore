@@ -13,6 +13,15 @@ __pycache__/
 .venv/
 backend/private_uploads/
 .env
+.env.*
+!.env.example
+.npm-cache/
+backend/staticfiles/
+*.db
+*.sqlite
+*.sqlite3-*
+*.pem
+*.key
 *.sqlite3
 
 # local secrets and run logs
